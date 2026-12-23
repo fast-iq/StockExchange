@@ -49,3 +49,4 @@ Docker-образ, CI: ci.yml + docker.yml (GHCR) + dependabot. CI зелёны�
 | 2026-12-23 | ИРА | v0.6.0: Capacitor-обёртка apps/mobile + workflow android.yml (debug APK на GitHub Release), QR и адрес сервера в настройках |
 | 2026-12-23 | ИРА | v0.7.0: парсер bc — fm1/fm2 + bcNum (разряды), click.php url; Withdraw — калькулятор, «вне лимита», кнопка «сайт →» |
 | 2026-12-23 | ИРА | v0.8.0: иконка Android (PIL-исходники в apps/mobile/assets, @capacitor/assets generate --android, скрипт icons) |
+| 2026-12-23 | ИРА | v0.9.0: splash; подписанный assembleRelease в android.yml (секреты SX_RELEASE_*); ROADMAP актуализирован |

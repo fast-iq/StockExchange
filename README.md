@@ -36,11 +36,13 @@ USDT/ZEC → RUB, сезонность альткоинов, оповещени�
 
 ## Статус
 
+v0.9.0 — подписанный релизный APK (keystore в GitHub Secrets) + splash-экран.
+
 v0.8.0 — фирменная иконка Android-приложения (adaptive + legacy, генерация из `apps/mobile/assets/`).
 
 v0.7.0 — «Вывод»: калькулятор суммы → рубли по лучшему/каждому курсу, метки «вне лимита», переход на сайт обменника; корректные лимиты от/до с валютой.
 
-v0.6.0 — Android-приложение: APK собирается в CI на тегах и лежит в GitHub Release (`StockExchange.apk`), в панели QR на скачивание. Плюс: обзор-экран решения: вердикт «продавать/ждать» с причинами, перцентиль 30 дней, спарклайн ZEC→RUB. Плюс: сервер-сборщик + веб: отдельные графики ZEC-USDT, USDT → RUB и сквозной ZEC → RUB (день/неделя/месяц/год, значения при наведении), рынок вывода BestChange, сезонность, настройка Telegram-бота из панели, единый Docker-образ в GHCR, деплой-скрипты для VPS (setup/update/status). Далее — релизный подписанный APK (см. ROADMAP). Иконка готова (v0.8): свои PNG кладутся в `apps/mobile/assets/` (icon.png 1024, icon-foreground.png, icon-background.png), затем `pnpm --filter @stockexchange/mobile icons`.
+v0.6.0 — Android-приложение: APK собирается в CI на тегах и лежит в GitHub Release (`StockExchange.apk`), в панели QR на скачивание. Плюс: обзор-экран решения: вердикт «продавать/ждать» с причинами, перцентиль 30 дней, спарклайн ZEC→RUB. Плюс: сервер-сборщик + веб: отдельные графики ZEC-USDT, USDT → RUB и сквозной ZEC → RUB (день/неделя/месяц/год, значения при наведении), рынок вывода BestChange, сезонность, настройка Telegram-бота из панели, единый Docker-образ в GHCR, деплой-скрипты для VPS (setup/update/status). Далее — HTTPS для панели, watchdog коллекторов, бэкап БД (см. ROADMAP). Ключ подписи: `~/opt/sx-keystore/` на сборочной машине + секреты `SX_RELEASE_*` в GitHub (резервная копия ключа — на носителе у владельца: потеря ключа = невозможность обновлять приложение поверх). Иконка готова (v0.8): свои PNG кладутся в `apps/mobile/assets/` (icon.png 1024, icon-foreground.png, icon-background.png), затем `pnpm --filter @stockexchange/mobile icons`.
 
 ## Лицензия
 

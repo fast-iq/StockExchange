@@ -35,12 +35,22 @@ jobs:
         working-directory: apps/mobile
         run: npx cap sync android
 
-      - name: Build debug APK
+      - name: Decode release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.SX_RELEASE_KEYSTORE_B64 }}
+        run: printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+
+      - name: Build signed release APK
         working-directory: apps/mobile/android
-        run: ./gradlew assembleDebug --no-daemon
+        env:
+          SX_RELEASE_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          SX_RELEASE_STORE_PASSWORD: ${{ secrets.SX_RELEASE_STORE_PASSWORD }}
+          SX_VERSION_NAME: ${{ github.ref_name == 'main' && '0.0.0-ci' || github.ref_name }}
+          SX_VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew assembleRelease --no-daemon
 
       - name: Stage artifact
-        run: cp apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/StockExchange.apk"
+        run: cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/StockExchange.apk"
 
       - name: Attach to GitHub Release
         uses: softprops/action-gh-release@v2

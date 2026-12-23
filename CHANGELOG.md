@@ -2,6 +2,20 @@
 
 Формат — Keep a Changelog, версионирование — SemVer.
 
+## [0.9.0] — 2026-12-23
+
+### Добавлено
+
+- Splash-экран Android (светлый/тёмный, молния по центру).
+- Подписанный release-APK: CI собирает `assembleRelease` с релизовым
+  keystore из GitHub Secrets (`SX_RELEASE_KEYSTORE_B64`,
+  `SX_RELEASE_STORE_PASSWORD`); без секретов — откат на debug-подпись.
+  `versionName` = тег релиза, `versionCode` = номер ранна CI.
+
+### Обновлено
+
+- ROADMAP приведён к фактическому состоянию.
+
 ## [0.8.0] — 2026-12-23
 
 ### Добавлено

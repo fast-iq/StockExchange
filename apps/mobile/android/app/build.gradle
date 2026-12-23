@@ -3,12 +3,26 @@ apply plugin: 'com.android.application'
 android {
     namespace = "ru.fastiq.stockexchange"
     compileSdk = rootProject.ext.compileSdkVersion
+
+    // Release signing comes from env vars (CI GitHub Secrets); local builds fall back to debug signing.
+    def keystoreFile = System.getenv("SX_RELEASE_KEYSTORE_FILE")
+    signingConfigs {
+        release {
+            if (keystoreFile != null && file(keystoreFile).exists()) {
+                storeFile file(keystoreFile)
+                storePassword System.getenv("SX_RELEASE_STORE_PASSWORD")
+                keyAlias "stockexchange"
+                keyPassword System.getenv("SX_RELEASE_STORE_PASSWORD")
+            }
+        }
+    }
+
     defaultConfig {
         applicationId "ru.fastiq.stockexchange"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode Integer.parseInt(System.getenv("SX_VERSION_CODE") ?: "1")
+        versionName System.getenv("SX_VERSION_NAME") ?: "0.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -20,6 +34,7 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            signingConfig keystoreFile != null && file(keystoreFile).exists() ? signingConfigs.release : signingConfigs.debug
         }
     }
 }
