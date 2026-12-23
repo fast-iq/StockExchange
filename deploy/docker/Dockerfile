@@ -7,9 +7,7 @@ COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json ./
-COPY apps/server/package.json apps/server/tsconfig.json apps/server/
-COPY apps/web/package.json apps/web/tsconfig.json apps/web/vite.config.ts apps/web/
-COPY apps/server/src apps/server/src
+COPY apps/server apps/server
 COPY apps/web apps/web
 RUN pnpm build
 
