@@ -5,7 +5,8 @@ import { getBestRateSnapshots, getCandles, getLatestBcPage, getLatestClose, getS
 import { OKX_SYMBOL, OKX_TFS, type OkxTf } from "./collectors/okx.js";
 import { BC_PAGES, type BcPage } from "./collectors/bestchange.js";
 import { computeEffective } from "./analytics/effective.js";
-import { buildRateHistory } from "./analytics/history.js";
+import { buildRateHistory, mergeBest } from "./analytics/history.js";
+import { decide, pctChange, type DecisionInput } from "./analytics/decision.js";
 import { tgSendMessage } from "./telegram.js";
 import pkg from "../package.json" with { type: "json" };
 
@@ -26,7 +27,7 @@ export function registerApi(app: FastifyInstance, db: DatabaseSync, cfg: Config)
     version: pkg.version,
     endpoints: [
       "/api/health", "/api/status", "/api/candles", "/api/withdraw/latest", "/api/season",
-      "/api/effective", "/api/rates/history", "/api/settings", "/api/settings/telegram-test",
+      "/api/effective", "/api/rates/history", "/api/recommendation", "/api/settings", "/api/settings/telegram-test",
     ],
   }));
 
@@ -57,7 +58,19 @@ export function registerApi(app: FastifyInstance, db: DatabaseSync, cfg: Config)
     return { latest: series.at(-1) ?? null, series };
   });
 
-  app.get("/api/effective", async () => {
+  app.get("/api/effective", async () => effectiveSnapshot());
+
+  app.get("/api/rates/history", async (req) => {
+    const days = Math.min(Math.max(Number((req.query as { days?: string }).days ?? 7) || 7, 1), 730);
+    return buildRateHistory(db, OKX_SYMBOL, days);
+  });
+
+  function closeNear(candles: Array<{ ts: number; close: number }>, ts: number): number | null {
+    for (let i = candles.length - 1; i >= 0; i--) if (candles[i]!.ts <= ts) return candles[i]!.close;
+    return null;
+  }
+
+  async function effectiveSnapshot() {
     const lastClose = getLatestClose(db, OKX_SYMBOL, "1m") ?? getLatestClose(db, OKX_SYMBOL, "1H") ?? getLatestClose(db, OKX_SYMBOL, "1D");
     const bestOf = (page: BcPage): number | null => getLatestBcPage(db, page)[0]?.rate ?? null;
     return computeEffective(Date.now(), lastClose?.close ?? null, {
@@ -65,11 +78,29 @@ export function registerApi(app: FastifyInstance, db: DatabaseSync, cfg: Config)
       usdtCard: bestOf("usdt-trc20-card"),
       usdtSbp: bestOf("usdt-trc20-sbp"),
     });
-  });
+  }
 
-  app.get("/api/rates/history", async (req) => {
-    const days = Math.min(Math.max(Number((req.query as { days?: string }).days ?? 7) || 7, 1), 730);
-    return buildRateHistory(db, OKX_SYMBOL, days);
+  app.get("/api/recommendation", async () => {
+    const now = Date.now();
+    const eff = await effectiveSnapshot();
+    const hist = buildRateHistory(db, OKX_SYMBOL, 30);
+    const series30 = mergeBest(hist.zecViaUsdt, hist.zecDirect);
+    const current = eff.best?.rate ?? eff.zecUsdt ?? 0;
+
+    const h1 = getCandles(db, OKX_SYMBOL, "1H", now - 2 * DAY, now);
+    const d1 = getCandles(db, OKX_SYMBOL, "1D", now - 12 * DAY, now);
+    const nowC = closeNear(h1, now) ?? closeNear(d1, now);
+    const season = getSeason(db, new Date(now - 10 * DAY).toISOString().slice(0, 10));
+    const input: DecisionInput = {
+      current,
+      series30,
+      chg1h: pctChange(closeNear(h1, now - 60 * 60_000), nowC),
+      chg24h: pctChange(closeNear(h1, now - DAY), nowC),
+      chg7d: pctChange(closeNear(d1, now - 7 * DAY), nowC),
+      seasonNow: season.at(-1)?.score ?? null,
+      season7dAgo: season.at(-8)?.score ?? season[0]?.score ?? null,
+    };
+    return { decision: decide(input), effective: eff, spark: series30 };
   });
 
   // ---- settings (Telegram bot config stored in DB; env as fallback) ----

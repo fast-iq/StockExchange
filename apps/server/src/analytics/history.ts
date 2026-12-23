@@ -55,7 +55,7 @@ function decimate(points: RatePoint[], max = MAX_POINTS): RatePoint[] {
 }
 
 /** Merge card/SBP snapshot streams into best-of-USDT stream. */
-function mergeBest(card: RatePoint[], sbp: RatePoint[]): RatePoint[] {
+export function mergeBest(card: RatePoint[], sbp: RatePoint[]): RatePoint[] {
   const map = new Map<number, number>();
   for (const p of [...card, ...sbp]) {
     const cur = map.get(p.ts);

@@ -48,3 +48,14 @@ export interface RatesResp {
 export interface SettingsResp {
   telegram: { botTokenSet: boolean; botTokenMask: string | null; fromEnv?: boolean; chatId: string };
 }
+export interface Decision {
+  verdict: "sell_now" | "sell_plan" | "hold" | "not_sell";
+  headline: string;
+  percentile30: number | null;
+  best30: number | null;
+  best30Ts: number | null;
+  vsBest30: number | null;
+  score: number;
+  reasons: string[];
+}
+export interface RecommendationResp { decision: Decision; effective: EffectiveResp; spark: RatePoint[] }
