@@ -2,20 +2,22 @@
 
 ## Текущее состояние (переписывается в конце каждой сессии)
 
-Сессия 2026-12-23 #3 (v0.2.0): фронт готов и проверен в браузере
-(скриншоты: дашборд, свечи ZEC-USDT 4 периода, сезон с порогами):
-Vite 8 + React 19 + Tailwind 4 + lightweight-charts v5, тёмная тема,
-hash-навигация 5 вкладок. Сервер раздаёт статику (SPA-fallback), единый
-Docker-образ, CI: ci.yml + docker.yml (GHCR) + dependabot. CI зелёный,
-образ ghcr.io/fast-iq/stockexchange публично пуллится (latest и v0.2.0
-проверены анонимным 200). Pitfall: pnpm 12 — разрешения build-скриптов
-в pnpm-workspace.yaml (allowBuilds), не в package.json. OKX бэкфиллит
-5m/4H; 1D 395 дней без разрывов. BestChange: IP этой машины в 429-бане
-(не наша ошибка) — на VPS проверять после первого опроса; парсер покрыт
-тестами на живом HTML. Следующий шаг: v0.3 — Telegram-алерты (grammy),
-правила (пик effective, −X% за час, смена сезона), история лучших курсов.
-Открытые решения: лицензия; ADMIN_TOKEN; TELEGRAM_BOT_TOKEN/CHAT_ID к v0.3.
-Публикация: свой публичный порт HTTP+токен (решено 2026-12-23).
+Сессия 2026-12-23 #4 (v0.12.0): все пакеты на последних стабильных.
+Capacitor 8→9.2.1: Android-проект мигрирован на стандарт Cap9 (AGP 9.4.1,
+Gradle 9.8.2, compile/target SDK 37, minSdk 26, edge-to-edge, cordova-модуль
+убран, network_security_config.xml, node 24 в android.yml). Pitfalls:
+`cap migrate` не работает в монорепо — сверять с чистым шаблоном (scratch
+cap9probe-приём); codeql-action теперь `github/codeql-action@v4` (не
+actions/…); ZAP-экшен — `zaproxy/action-baseline` (не …-action-action);
+gitleaks брать CLI v8.30.1, экшен требует GITLEAKS_LICENSE. Новый
+security.yml: OWASP ZAP baseline (docker, --network host, против
+поднятого сервера; HTML/JSON/MD + Summary), gitleaks по всей истории git,
+CodeQL JS/TS, Trivy fs (vuln+secret+misconfig) и Docker-образ, pnpm audit
+(перенесён из ci.yml), dependency-review на PR; отчёты — артефакты, SARIF —
+в code scanning; расписание weekly. BestChange по-прежнему может отвечать
+429 с IP CI — это не ломает пайплайн. Следующий шаг: прогон security.yml
+в CI, разбор первых ZAP/Trivy-отчётов.
+Открытые решения: лицензия; ADMIN_TOKEN; HTTPS.
 
 ## Правила работы
 
@@ -53,3 +55,4 @@ Docker-образ, CI: ci.yml + docker.yml (GHCR) + dependabot. CI зелёны�
 | 2026-12-23 | ИРА | v0.10.0: analytics/watchdog.ts (пороги из cfg.poll, bootTs-грейс, remind 6ч) + тумблер watchdog.enabled + 9 тестов |
 | 2026-12-23 | ИРА | v0.11.0: analytics/maintenance.ts (VACUUM INTO бэкап+quick_check+ретейн 14д, trim 1m/5m/1H/bc + VACUUM), cfg.backup, daily tick; live-прогон на WAL-БД |
 | 2026-12-23 | ИРА | v0.11.1: coverage 91.5% (api/collectors/alerts/watchdog моки fetch), vitest thresholds в CI; FIX: STATE_KEY содержал U+2026 (artifact записи файла), миграция ключа в openDb |
+| 2026-12-23 | ИРА | v0.12.0: все зависимости на последние стабильные (Capacitor 9.2.1: AGP 9.4.1/Gradle 9.8.2/SDK 37/minSdk 26, миграция android-проекта по чистому шаблону); security.yml: ZAP baseline + gitleaks + CodeQL + Trivy fs/image + pnpm audit + dependency-review, отчёты-артефакты |

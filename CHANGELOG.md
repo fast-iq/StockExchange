@@ -2,6 +2,34 @@
 
 Формат — Keep a Changelog, версионирование — SemVer.
 
+## [0.12.0] — 2026-12-23
+
+### Добавлено
+
+- CI безопасности (`.github/workflows/security.yml`, push/PR + еженедельно
+  по расписанию + ручной запуск), каждая проверка с отчётом в артефакты:
+  - **OWASP ZAP baseline scan** против реально поднятого сервера
+    (спайдер + пассивные правила alpha; HTML/JSON/Markdown-отчёты,
+    сводка в Summary сборки; падение при High-алертах);
+  - **gitleaks** — поиск секретов по всей истории git (SARIF в
+    code scanning + лог);
+  - **CodeQL** (javascript-typescript) — статический анализ;
+  - **Trivy fs** — CVE по lockfile + секреты + misconfig (SARIF в
+    code scanning + текстовый отчёт) и **Trivy image** — скан
+    Docker-образа; падение при CRITICAL/HIGH (ignore-unfixed);
+  - **pnpm audit** (перенесён из ci.yml) с JSON/текстовым отчётами и
+    **dependency-review** на PR.
+
+### Изменено
+
+- Все зависимости подняты до последних стабильных: **Capacitor
+  8→9.2.1**, Vite 8.4.5, Tailwind 4.3.5, остальное — свежие патчи мажоров.
+- Android-проект мигрирован на стандарт Capacitor 9: AGP 9.4.1, Gradle
+  wrapper 9.8.2, compile/target SDK 37, minSdk 26, edge-to-edge
+  (`MainActivity`), встроенный Kotlin вместо внешних плагинов, кордова
+  больше не подключается, `network_security_config.xml` вместо флага
+  cleartext; в android.yml Node 22→24 (требование Cap 9 CLI).
+
 ## [0.11.1] — 2026-12-23
 
 ### Исправлено

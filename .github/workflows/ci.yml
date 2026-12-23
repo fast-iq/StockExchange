@@ -18,5 +18,4 @@ jobs:
       - run: pnpm test
       - run: pnpm --filter ./apps/server coverage
       - run: pnpm build
-      - run: pnpm audit --audit-level=high
-        continue-on-error: false
+      # Проверки безопасности (audit, gitleaks, CodeQL, Trivy, ZAP) — в security.yml.

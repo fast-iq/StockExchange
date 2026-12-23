@@ -4,6 +4,11 @@ packages:
 allowBuilds:
   esbuild: true
 
+minimumReleaseAgeExclude:
+  - "@capacitor/android@9.2.1"
+  - "@capacitor/core@9.2.1"
+  - "@capacitor/cli@9.2.1"
+
 overrides:
   plist: ^5.0.1
   domutils: ^4.1.0

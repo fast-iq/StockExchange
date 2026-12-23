@@ -1,0 +1,214 @@
+name: Security
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "30 3 * * 1" # еженедельно, понедельник 03:30 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: "Секреты (gitleaks, вся история git)"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          curl -sSL -o gl.tar.gz \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          tar -xzf gl.tar.gz gitleaks
+      - name: Scan history
+        run: |
+          set +e
+          ./gitleaks detect --source . --redact -v \
+            --report-format sarif --report-path gitleaks.sarif | tee gitleaks.log
+          echo "GITLEAKS_RC=${PIPESTATUS[0]}" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gitleaks-report
+          path: |
+            gitleaks.sarif
+            gitleaks.log
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('gitleaks.sarif') != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: gitleaks.sarif
+          category: gitleaks
+      - name: Fail on findings
+        run: test "${GITLEAKS_RC:-0}" -eq 0
+
+  deps-audit:
+    name: "Зависимости (pnpm audit)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Audit (fail on high+)
+        run: |
+          set +e
+          pnpm audit --audit-level=high | tee pnpm-audit.txt
+          echo "AUDIT_RC=${PIPESTATUS[0]}" >> "$GITHUB_ENV"
+          pnpm audit --audit-level=high --json > pnpm-audit.json || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pnpm-audit-report
+          path: pnpm-audit.*
+      - name: Fail on high+ advisories
+        run: test "${AUDIT_RC:-0}" -eq 0
+
+  dependency-review:
+    name: "Обзор новых зависимостей (PR)"
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+
+  codeql:
+    name: "Статический анализ (CodeQL)"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+      - uses: github/codeql-action/autobuild@v4
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:javascript-typescript"
+
+  trivy-fs:
+    name: "FS-скан (Trivy: CVE, секреты, misconfig)"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Trivy scan (fail on CRITICAL/HIGH)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: sarif
+          output: trivy-fs.sarif
+          exit-code: "1"
+      - name: Человеческий отчёт
+        if: always()
+        run: |
+          docker run --rm -v "$PWD:/repo" aquasec/trivy:0.77.0 \
+            fs --scanners vuln,secret,misconfig --severity CRITICAL,HIGH \
+            --ignore-unfixed /repo > trivy-fs.txt || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: trivy-fs-report
+          path: trivy-fs.*
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('trivy-fs.sarif') != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-fs
+
+  trivy-image:
+    name: "Скан Docker-образа (Trivy)"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image
+        run: docker build -f deploy/docker/Dockerfile -t stockexchange:scan .
+      - name: Trivy image scan (fail on CRITICAL/HIGH)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: stockexchange:scan
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: table
+          output: trivy-image.txt
+          exit-code: "1"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: trivy-image-report
+          path: trivy-image.txt
+
+  zap-baseline:
+    name: "OWASP ZAP baseline scan"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Start server
+        run: |
+          mkdir -p /tmp/sx-data
+          PORT=8080 HOST=127.0.0.1 DB_PATH=/tmp/sx-data/sx.sqlite \
+            WEB_DIST="$PWD/apps/web/dist" \
+            node apps/server/dist/index.js > server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/api/health; then break; fi
+            sleep 1
+            [ "$i" = 30 ] && { echo "server did not start"; tail -50 server.log; exit 1; }
+          done
+      - name: ZAP baseline scan (spider + passive, alpha rules)
+        run: |
+          mkdir -p zap-reports
+          docker run --rm --network host \
+            -v "$PWD/zap-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://127.0.0.1:8080 -a \
+            -r zap_report.html -J zap_report.json -M zap_report.md \
+            -g "spider.maxDuration=2"
+          echo "## OWASP ZAP baseline — сводка" >> "$GITHUB_STEP_SUMMARY"
+          cat zap-reports/zap_report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: zap-baseline-report
+          path: zap-reports/
