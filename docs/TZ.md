@@ -64,7 +64,7 @@ node:sqlite (WAL)                            │
 | OKX, bootstrap при старте | история: 1D 400 дн, 4H 400 дн, 1H 30 дн, 5m 2 дн (пагинация `after`, по 300 за запрос) | HTTP GET | однократно |
 | BestChange `zcash-to-visa-mastercard-rub.html` | строки «ZEC → рублёвая карта» | GET, парсинг HTML (cp1251, `bcNum` c NBSP/разделителями), click-through url | 10 мин |
 | BestChange `usdt-to-...-card` / `...-sbp` | USDT-TRC20 → карта / СБП | GET, парсинг | 10 мин |
-| Индекс альтсезона (external) | daily score 0–100 | GET | 6 ч |
+| Индекс альтсезона (api.blockchaincenter.net `/coin/altcoinseason`) | daily score 0–100 | GET | 6 ч |
 
 Требования к надёжности парсеров: устойчивость к пропуску строк/мусора, к кодировке cp1251, к поведению BestChange (429 — «rate-limited (429)» как именованная ошибка коллектора, без падения планировщика). Тесты-парсеры работают на живых HTML-фикстурах (`tests/fixtures/`).
 
