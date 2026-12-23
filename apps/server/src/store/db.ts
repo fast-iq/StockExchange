@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS bc_rates (
   from_max REAL,
   reserve REAL,
   reviews INTEGER,
-  has_claim INTEGER NOT NULL DEFAULT 0
+  has_claim INTEGER NOT NULL DEFAULT 0,
+  url TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_bc_page_ts ON bc_rates (page, ts DESC);
 
@@ -51,5 +52,10 @@ export function openDb(path: string): DatabaseSync {
   const db = new DatabaseSync(path);
   db.exec("PRAGMA journal_mode = WAL;");
   db.exec(SCHEMA);
+  try {
+    db.exec("ALTER TABLE bc_rates ADD COLUMN url TEXT NOT NULL DEFAULT ''");
+  } catch {
+    /* column already present */
+  }
   return db;
 }

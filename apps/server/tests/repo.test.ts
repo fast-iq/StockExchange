@@ -16,13 +16,14 @@ describe("sqlite repo", () => {
   });
 
   it("stores bc snapshots and returns the latest", () => {
-    const r1 = [{ changer: "A", slug: "a", rate: 100, fromMin: 1, fromMax: 10, reserve: 1000, reviews: 5, hasClaim: false }];
+    const r1 = [{ changer: "A", slug: "a", url: "/click.php?id=1", rate: 100, fromMin: 1, fromMax: 10, reserve: 1000, reviews: 5, hasClaim: false }];
     insertBcSnapshot(db, "zec-card", 111, r1);
     insertBcSnapshot(db, "zec-card", 222, [{ ...r1[0]!, rate: 120 }]);
     const latest = getLatestBcPage(db, "zec-card");
     expect(latest).toHaveLength(1);
     expect(latest[0]!.rate).toBe(120);
     expect(latest[0]!.ts).toBe(222);
+    expect(latest[0]!.url).toBe("/click.php?id=1");
   });
 
   it("upserts season by day", () => {

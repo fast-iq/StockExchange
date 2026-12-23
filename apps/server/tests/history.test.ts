@@ -22,9 +22,9 @@ function seed() {
     const ts = NOW - (nSnaps - i) * 10 * MIN;
     const card = 90 + (5 * i) / nSnaps;
     const sbp = card - 0.5;
-    insertBcSnapshot(db, "usdt-trc20-card", ts, [{ changer: "A", slug: "a", rate: card, fromMin: 10, fromMax: 1000, reserve: 1e6, reviews: 100, hasClaim: false }]);
-    insertBcSnapshot(db, "usdt-trc20-sbp", ts, [{ changer: "B", slug: "b", rate: sbp, fromMin: 10, fromMax: 1000, reserve: 1e6, reviews: 50, hasClaim: false }]);
-    insertBcSnapshot(db, "zec-card", ts, [{ changer: "C", slug: "c", rate: 60000 + i, fromMin: 1, fromMax: 10, reserve: 1e6, reviews: 10, hasClaim: false }]);
+    insertBcSnapshot(db, "usdt-trc20-card", ts, [{ changer: "A", slug: "a", url: "/click.php?id=1", rate: card, fromMin: 10, fromMax: 1000, reserve: 1e6, reviews: 100, hasClaim: false }]);
+    insertBcSnapshot(db, "usdt-trc20-sbp", ts, [{ changer: "B", slug: "b", url: "/click.php?id=2", rate: sbp, fromMin: 10, fromMax: 1000, reserve: 1e6, reviews: 50, hasClaim: false }]);
+    insertBcSnapshot(db, "zec-card", ts, [{ changer: "C", slug: "c", url: "/click.php?id=3", rate: 60000 + i, fromMin: 1, fromMax: 10, reserve: 1e6, reviews: 10, hasClaim: false }]);
   }
   return db;
 }

@@ -20,12 +20,12 @@ export function upsertCandles(db: DatabaseSync, symbol: string, tf: string, rows
 
 export function insertBcSnapshot(db: DatabaseSync, page: string, ts: number, rows: BcRate[]): number {
   const stmt = db.prepare(
-    `INSERT INTO bc_rates (page, changer, ts, rate, from_min, from_max, reserve, reviews, has_claim)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO bc_rates (page, changer, ts, rate, from_min, from_max, reserve, reviews, has_claim, url)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   let n = 0;
   for (const r of rows) {
-    stmt.run(page, r.changer, ts, r.rate, r.fromMin, r.fromMax, r.reserve, r.reviews, r.hasClaim ? 1 : 0);
+    stmt.run(page, r.changer, ts, r.rate, r.fromMin, r.fromMax, r.reserve, r.reviews, r.hasClaim ? 1 : 0, r.url);
     n++;
   }
   return n;
@@ -73,7 +73,7 @@ export function getLatestBcPage(db: DatabaseSync, page: string): BcRow[] {
   if (latest.ts == null) return [];
   return db
     .prepare(
-      `SELECT changer, ts, rate, from_min AS fromMin, from_max AS fromMax, reserve, reviews, has_claim AS hasClaim
+      `SELECT changer, ts, rate, from_min AS fromMin, from_max AS fromMax, reserve, reviews, has_claim AS hasClaim, url
        FROM bc_rates WHERE page = ? AND ts = ? ORDER BY rate DESC`,
     )
     .all(page, latest.ts) as unknown as BcRow[];

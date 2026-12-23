@@ -47,3 +47,4 @@ Docker-образ, CI: ci.yml + docker.yml (GHCR) + dependabot. CI зелёны�
 | 2026-12-23 | ИРА | v0.4.0: обзор-экран решения (вердикт+причины+перцентиль+спарклайн), /api/recommendation |
 | 2026-12-23 | ИРА | v0.5.0: alert-движок Telegram (смена вердикта, cooldown 30м, тумблер в настройках); рекомендация вынесена в analytics/recommendation.ts |
 | 2026-12-23 | ИРА | v0.6.0: Capacitor-обёртка apps/mobile + workflow android.yml (debug APK на GitHub Release), QR и адрес сервера в настройках |
+| 2026-12-23 | ИРА | v0.7.0: парсер bc — fm1/fm2 + bcNum (разряды), click.php url; Withdraw — калькулятор, «вне лимита», кнопка «сайт →» |

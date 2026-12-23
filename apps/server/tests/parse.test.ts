@@ -23,6 +23,24 @@ describe("parseOkxBody (live fixture)", () => {
   });
 });
 
+describe("parseBcRows (Nov-2026 live snapshot: grouped limits, click-through)", () => {
+  const html = decodeBody(new Uint8Array(readFileSync(fx("bc-zec-live.html"))));
+  const rows = parseBcRows(html);
+  it("parses all rows", () => {
+    expect(rows.length).toBeGreaterThanOrEqual(50);
+  });
+  it("keeps thousands-grouped limits whole", () => {
+    const rim = rows.find((r) => r.slug === "rim-exchange");
+    expect(rim!.fromMax).toBe(1373); // page shows «до 1 373»
+    const alt = rows.find((r) => r.slug === "alt-coin");
+    expect(alt!.fromMax).toBe(100000);
+  });
+  it("extracts click-through url to the exchanger", () => {
+    expect(rows[0]!.slug).toBe("goldenwhale");
+    expect(rows[0]!.url).toMatch(/^\/click\.php\?id=\d+/);
+  });
+});
+
 describe("parseBcRows (live windows-1251 fixture)", () => {
   const html = decodeBody(new Uint8Array(readFileSync(fx("bc-zec-card.html"))));
   const rows = parseBcRows(html);
