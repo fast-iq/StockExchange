@@ -6,6 +6,7 @@ import { BC_PAGES, fetchBcPage, type BcPage } from "./collectors/bestchange.js";
 import { fetchSeason } from "./collectors/season.js";
 import { runAlertCycle } from "./alerts.js";
 import { runWatchdog } from "./analytics/watchdog.js";
+import { runMaintenance } from "./analytics/maintenance.js";
 
 export interface Jobs {
   timers: NodeJS.Timeout[];
@@ -81,6 +82,17 @@ export function startJobs(db: DatabaseSync, cfg: Config, log: (msg: string) => v
     })();
   timers.push(setTimeout(watchdogTick, 240_000));
   timers.push(setInterval(watchdogTick, 300_000));
+
+  // Daily maintenance: DB snapshot + retention trim. First pass 10 min after boot.
+  if (cfg.backup.enabled) {
+    const maintTick = () =>
+      guard("maintenance", async () => {
+        const rep = runMaintenance(db, cfg.backup.dir, cfg.backup.keepDays);
+        log(`[maintenance] backup=${rep.backup ?? "skip"} trimmed=${JSON.stringify(rep.retention.deleted)} vacuum=${rep.vacuumed}`);
+      })();
+    timers.push(setTimeout(maintTick, 600_000));
+    timers.push(setInterval(maintTick, 24 * 60 * 60_000));
+  }
 
   return { timers };
 }

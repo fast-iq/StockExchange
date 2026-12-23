@@ -51,3 +51,4 @@ Docker-образ, CI: ci.yml + docker.yml (GHCR) + dependabot. CI зелёны�
 | 2026-12-23 | ИРА | v0.8.0: иконка Android (PIL-исходники в apps/mobile/assets, @capacitor/assets generate --android, скрипт icons) |
 | 2026-12-23 | ИРА | v0.9.0: splash; подписанный assembleRelease в android.yml (секреты SX_RELEASE_*); ROADMAP актуализирован |
 | 2026-12-23 | ИРА | v0.10.0: analytics/watchdog.ts (пороги из cfg.poll, bootTs-грейс, remind 6ч) + тумблер watchdog.enabled + 9 тестов |
+| 2026-12-23 | ИРА | v0.11.0: analytics/maintenance.ts (VACUUM INTO бэкап+quick_check+ретейн 14д, trim 1m/5m/1H/bc + VACUUM), cfg.backup, daily tick; live-прогон на WAL-БД |
