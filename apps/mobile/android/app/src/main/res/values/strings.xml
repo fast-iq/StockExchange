@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">StockExchange</string>
+    <string name="title_activity_main">StockExchange</string>
+    <string name="package_name">ru.fastiq.stockexchange</string>
+    <string name="custom_url_scheme">ru.fastiq.stockexchange</string>
+</resources>

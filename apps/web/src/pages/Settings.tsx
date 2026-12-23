@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { apiPost, getToken, setToken } from "../api.js";
+import { useEffect, useRef, useState } from "react";
+import QRCode from "qrcode";
+import { apiPost, getServerUrl, getToken, isNativeShell, setServerUrl, setToken } from "../api.js";
 import type { SettingsResp } from "../api.js";
 import { usePoll } from "../hooks.js";
 import type { StatusResp } from "../api.js";
@@ -99,6 +100,47 @@ function TelegramCard({ settings, reload }: { settings: SettingsResp | null; rel
   );
 }
 
+const APK_URL = "https://github.com/fast-iq/StockExchange/releases/latest/download/StockExchange.apk";
+
+function AppCard() {
+  const [url, setUrl] = useState(getServerUrl());
+  const [saved, setSaved] = useState(false);
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    if (canvas.current) void QRCode.toCanvas(canvas.current, APK_URL, { width: 148, margin: 1, color: { dark: "#e4e4e7", light: "#09090b" } });
+  }, []);
+  return (
+    <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+      <h2 className="mb-2 font-semibold">Android-приложение</h2>
+      <div className="flex gap-4">
+        <canvas ref={canvas} className="h-[148px] w-[148px] shrink-0 rounded-lg" />
+        <div className="text-sm text-zinc-400">
+          <p>Наведите камеру на QR — скачается APK (GitHub Release). В приложении укажите адрес сервера ниже и токен доступа.</p>
+          <a className="mt-2 inline-block break-all text-emerald-300 hover:underline" href={APK_URL}>{APK_URL}</a>
+        </div>
+      </div>
+      <div className="mt-3 flex gap-2">
+        <input
+          value={url}
+          onChange={(e) => { setUrl(e.target.value); setSaved(false); }}
+          placeholder="адрес сервера, напр. http://192.168.1.10:8082"
+          className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+        />
+        <button
+          onClick={() => { setServerUrl(url); setSaved(true); }}
+          className="rounded-lg bg-emerald-500/20 px-4 py-2 text-sm font-medium text-emerald-300 hover:bg-emerald-500/30"
+        >
+          Сохранить
+        </button>
+      </div>
+      <div className="mt-1.5 text-xs text-zinc-600">
+        {isNativeShell() ? "Используется этим приложением для обращения к серверу." : "Нужно только в мобильном приложении; в браузере используется адрес сайта."}
+        {saved && <span className="ml-2 text-emerald-300">Сохранено.</span>}
+      </div>
+    </div>
+  );
+}
+
 export default function Settings() {
   const [token, setLocal] = useState(getToken());
   const [saved, setSaved] = useState(false);
@@ -107,6 +149,7 @@ export default function Settings() {
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <TelegramCard settings={settings.data} reload={settings.refetch} />
+      <AppCard />
       <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
         <h2 className="mb-2 font-semibold">Токен доступа</h2>
         <p className="mb-3 text-sm text-zinc-400">

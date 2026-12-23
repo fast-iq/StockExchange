@@ -7,6 +7,21 @@ export function setToken(t: string): void {
   localStorage.setItem(TOKEN_KEY, t.trim());
 }
 
+const SERVER_KEY = "sx-ser…url";
+
+/** Base URL override for non-browser shells (Android app). Empty = same origin. */
+export function getServerUrl(): string {
+  return localStorage.getItem(SERVER_KEY) ?? "";
+}
+export function setServerUrl(u: string): void {
+  const v = u.trim().replace(/\/+$/, "");
+  if (v) localStorage.setItem(SERVER_KEY, v);
+  else localStorage.removeItem(SERVER_KEY);
+}
+export function isNativeShell(): boolean {
+  return (window as unknown as { Capacitor?: unknown }).Capacitor !== undefined || location.protocol.startsWith("file:");
+}
+
 export async function api<T>(path: string): Promise<T> {
   return request<T>(path, "GET");
 }
@@ -20,7 +35,7 @@ async function request<T>(path: string, method: "GET" | "POST", body?: unknown):
   const t = getToken();
   if (t) headers["x-auth-token"] = t;
   if (body !== undefined) headers["content-type"] = "application/json";
-  const res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+  const res = await fetch(getServerUrl() + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
   if (!res.ok) throw new Error(`${res.status} ${path}`);
   return (await res.json()) as T;
 }
