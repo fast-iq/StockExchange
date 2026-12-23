@@ -1,4 +1,4 @@
-const TOKEN_KEY = "sx-a…oken";
+const TOKEN_KEY = "sx-admin-token";
 
 export function getToken(): string {
   return localStorage.getItem(TOKEN_KEY) ?? "";
