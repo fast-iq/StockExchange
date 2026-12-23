@@ -2,7 +2,7 @@
 
 ## Текущее состояние (переписывается в конце каждой сессии)
 
-Сессия 2026-12-23 #4 (v0.12.1): все пакеты на последних стабильных.
+Сессия 2026-12-23 #4 (v0.12.4): все пакеты на последних стабильных.
 Capacitor 8→9.2.1: Android-проект мигрирован на стандарт Cap9 (AGP 9.4.1,
 Gradle 9.8.2, compile/target SDK 37, minSdk 26, edge-to-edge, cordova-модуль
 убран, network_security_config.xml, node 24 в android.yml). Pitfalls:
@@ -16,7 +16,8 @@ CodeQL JS/TS, Trivy fs (vuln+secret+misconfig) и Docker-образ, pnpm audit
 (перенесён из ci.yml), dependency-review на PR; отчёты — артефакты, SARIF —
 в code scanning; расписание weekly. BestChange по-прежнему может отвечать
 429 с IP CI — это не ломает пайплайн. Следующий шаг: прогон security.yml
-в CI, разбор первых ZAP/Trivy-отчётов. Первые отчёты разобраны (v0.12.1):
+в CI, разбор первых ZAP/Trivy-отчётов — сделано, security-CI полностью
+зелёный с v0.12.4. Первые отчёты разобраны:
 gitleaks — ложный chart_token в фикстуре парсера (.gitleaks.toml), Trivy —
 busybox CVE + tar из npm (образ пересобран: apk upgrade, npm/corepack
 удалены из рантайма), ZAP — Markdown-отчёт пишется `-w`, не `-M`
