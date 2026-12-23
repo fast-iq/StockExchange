@@ -67,3 +67,4 @@ FB:E7:30:88:34:3C:E9:80:1E:7E:F9:F0:05:CA:F8:EB:A2:E4:3A:46:2C:42:80:3D:CF:B1:46
 | 2026-12-23 | ИРА | v0.12.1: доводка security-CI по первым отчётам — .gitleaks.toml (фикстуры парсера), ZAP без -g, Dockerfile: apk upgrade + runtime без npm/corepack; APK v0.12.0 собран и выложен CI (зелёно) |
 | 2026-12-23 | ИРА | docs: ТЗ 1.1 приведён к v0.12.1 (Capacitor 9, hardened-образ, security-CI); приёмка §12.1/§12.3/§12.5 проверена локально (вердикт sell_plan c reasons, токен не утекает, CN=StockExchange + отпечаток в AGENTS.md) |
 | 2026-12-23 | ИРА | v0.12.2: ZAP baseline -w вместо несуществующего -M (exit 3 = нераспознанный флаг); gitleaks/Trivy/CodeQL/audit зелёные с v0.12.1 |
+| 2026-12-23 | ИРА | v0.12.3: ZAP пишет отчёты (chmod 777 каталога — контейнерный uid 1000); первый реальный baseline: FAIL 0 / WARN 10 (Medium-заголовки CSP/COEP) — зафиксировано как backlog |
