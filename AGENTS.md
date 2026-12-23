@@ -2,7 +2,7 @@
 
 ## Текущее состояние (переписывается в конце каждой сессии)
 
-Сессия 2026-12-23 #4 (v0.12.0): все пакеты на последних стабильных.
+Сессия 2026-12-23 #4 (v0.12.1): все пакеты на последних стабильных.
 Capacitor 8→9.2.1: Android-проект мигрирован на стандарт Cap9 (AGP 9.4.1,
 Gradle 9.8.2, compile/target SDK 37, minSdk 26, edge-to-edge, cordova-модуль
 убран, network_security_config.xml, node 24 в android.yml). Pitfalls:
@@ -16,7 +16,11 @@ CodeQL JS/TS, Trivy fs (vuln+secret+misconfig) и Docker-образ, pnpm audit
 (перенесён из ci.yml), dependency-review на PR; отчёты — артефакты, SARIF —
 в code scanning; расписание weekly. BestChange по-прежнему может отвечать
 429 с IP CI — это не ломает пайплайн. Следующий шаг: прогон security.yml
-в CI, разбор первых ZAP/Trivy-отчётов.
+в CI, разбор первых ZAP/Trivy-отчётов. Первые отчёты разобраны (v0.12.1):
+gitleaks — ложный chart_token в фикстуре парсера (.gitleaks.toml), Trivy —
+busybox CVE + tar из npm (образ пересобран: apk upgrade, npm/corepack
+удалены из рантайма), ZAP — неверный флаг -g. Pitfall: zap-baseline exit 3
+= неверные аргументы CLI.
 Открытые решения: лицензия; ADMIN_TOKEN; HTTPS.
 
 ## Правила работы
@@ -56,3 +60,4 @@ CodeQL JS/TS, Trivy fs (vuln+secret+misconfig) и Docker-образ, pnpm audit
 | 2026-12-23 | ИРА | v0.11.0: analytics/maintenance.ts (VACUUM INTO бэкап+quick_check+ретейн 14д, trim 1m/5m/1H/bc + VACUUM), cfg.backup, daily tick; live-прогон на WAL-БД |
 | 2026-12-23 | ИРА | v0.11.1: coverage 91.5% (api/collectors/alerts/watchdog моки fetch), vitest thresholds в CI; FIX: STATE_KEY содержал U+2026 (artifact записи файла), миграция ключа в openDb |
 | 2026-12-23 | ИРА | v0.12.0: все зависимости на последние стабильные (Capacitor 9.2.1: AGP 9.4.1/Gradle 9.8.2/SDK 37/minSdk 26, миграция android-проекта по чистому шаблону); security.yml: ZAP baseline + gitleaks + CodeQL + Trivy fs/image + pnpm audit + dependency-review, отчёты-артефакты |
+| 2026-12-23 | ИРА | v0.12.1: доводка security-CI по первым отчётам — .gitleaks.toml (фикстуры парсера), ZAP без -g, Dockerfile: apk upgrade + runtime без npm/corepack; APK v0.12.0 собран и выложен CI (зелёно) |

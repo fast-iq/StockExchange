@@ -1,0 +1,9 @@
+# Конфиг gitleaks для CI-скана секретов.
+title = "StockExchange gitleaks config"
+
+[allowlist]
+  # Тестовые фикстуры — снимки публичных страниц BestChange для парсера.
+  # Встроенные туда токены (chart_token и т.п.) — публичные значения со
+  # страниц обменников, не наши учётные данные.
+  description = "parser test fixtures with public page tokens"
+  paths = ['''apps[\\/]server[\\/]tests[\\/]fixtures[\\/].*''']

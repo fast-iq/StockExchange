@@ -28,7 +28,7 @@ jobs:
       - name: Scan history
         run: |
           set +e
-          ./gitleaks detect --source . --redact -v \
+          ./gitleaks detect --source . --redact -v --config .gitleaks.toml \
             --report-format sarif --report-path gitleaks.sarif | tee gitleaks.log
           echo "GITLEAKS_RC=${PIPESTATUS[0]}" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v7
@@ -203,8 +203,7 @@ jobs:
           docker run --rm --network host \
             -v "$PWD/zap-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py -t http://127.0.0.1:8080 -a \
-            -r zap_report.html -J zap_report.json -M zap_report.md \
-            -g "spider.maxDuration=2"
+            -r zap_report.html -J zap_report.json -M zap_report.md
           echo "## OWASP ZAP baseline — сводка" >> "$GITHUB_STEP_SUMMARY"
           cat zap-reports/zap_report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7

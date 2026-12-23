@@ -36,6 +36,8 @@ USDT/ZEC → RUB, сезонность альткоинов, оповещени�
 
 ## Статус
 
+v0.12.1 — образ Alpine обновлён и облегчён (только node, без npm в рантайме); gitleaks-фикстуры побелены, ZAP-флаг исправлен — security-CI вычищен по первым отчётам.
+
 v0.12.0 — все зависимости на последних стабильных (Capacitor 9.2.1, Android: AGP 9.4.1/Gradle 9.8.2/SDK 37); CI безопасности: OWASP ZAP baseline, gitleaks, CodeQL, Trivy (fs + Docker-образ), pnpm audit, dependency-review — с отчётами в артефакты сборки.
 
 v0.11.1 — покрытие тестами сервера 91.5 % (порог в CI); фик ключа состояния watchdog.
