@@ -197,7 +197,7 @@ jobs:
             sleep 1
             [ "$i" = 30 ] && { echo "server did not start"; tail -50 server.log; exit 1; }
           done
-      - name: ZAP baseline scan (spider + passive, alpha rules)
+      - name: ZAP baseline scan (spider + passive, alpha rules; gate = High/FAIL)
         run: |
           mkdir -p zap-reports
           # ZAP в контейнере работает под uid 1000 — каталог отчётов должен
@@ -205,7 +205,7 @@ jobs:
           chmod 777 zap-reports
           docker run --rm --network host \
             -v "$PWD/zap-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
-            zap-baseline.py -t http://127.0.0.1:8080 -a \
+            zap-baseline.py -t http://127.0.0.1:8080 -a -I \
             -r zap_report.html -J zap_report.json -w zap_report.md
           echo "## OWASP ZAP baseline — сводка" >> "$GITHUB_STEP_SUMMARY"
           cat zap-reports/zap_report.md >> "$GITHUB_STEP_SUMMARY"

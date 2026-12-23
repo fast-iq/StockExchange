@@ -1,6 +1,6 @@
 {
   "name": "stockexchange",
-  "version": "0.12.3",
+  "version": "0.12.4",
   "private": true,
   "packageManager": "pnpm@12.15.0",
   "engines": {
