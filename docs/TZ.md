@@ -1,6 +1,6 @@
 # Техническое задание — StockExchange
 
-Версия документа: 1.0 (23.12.2026). Документ описывает целевое и фактическое состояние системы; расхождения с кодом — ошибка документа, подлежит исправлению вместе с кодом.
+Версия документа: 1.1 (23.12.2026, актуализирован под v0.12.1: Capacitor 9, hardened-образ, security-CI). Документ описывает целевое и фактическое состояние системы; расхождения с кодом — ошибка документа, подлежит исправлению вместе с кодом.
 
 ---
 
@@ -11,7 +11,7 @@
 | Название | StockExchange |
 | Назначение | Монитор выгодного момента вывода намайненного Zcash в рубли |
 | Репозиторий | `github.com/fast-iq/StockExchange` (публичный) |
-| Стек | TypeScript, Node.js ≥ 24 (node:sqlite), Fastify 5, React 19 + Vite, Capacitor 8 |
+| Стек | TypeScript, Node.js ≥ 24 (node:sqlite), Fastify 5, React 19 + Vite, Capacitor 9 (AGP 9.4.1, Gradle 9.8.2, compileSdk 37, minSdk 26) |
 | Продакшен | VPS 157.228.151.236, Docker-образ из GHCR, порт **8082** |
 | Мобильный | Android APK (подписанный релизный, GitHub Releases) |
 | Версия | semver, тег `vX.Y.Z` на каждое пользовательское изменение |
@@ -140,15 +140,15 @@ node:sqlite (WAL)                            │
 Страницы: **Dashboard** (вердикт-карточка с причинами, график эффективного курса, статусы коллекторов, сезон), **Charts** (ZEC-USDT по ТФ, USDT-RUB, ZEC-RUB; состояния «Сбор данных…»), **Withdraw** (калькулятор: количество × лучший курс → ₽; лимиты «от–до» ru-locale; ⚠ выход за лимит; click-through на обменник через BestChange), **Season**, **Settings** (токен сервера, Telegram (маска + test), тумблеры alerts/watchdog, QR-код APK).
 - FR: адрес сервера на native-оболочке настраивается в Settings и хранится в localStorage (`sx-server-url`).
 
-### 7.9 Android (Capacitor 8)
+### 7.9 Android (Capacitor 9)
 - FR: `assembleRelease`, подпись release-кейстором из env (`SX_RELEASE_KEYSTORE_FILE/PASSWORD`, alias `stockexchange`), `versionCode` = номер CI-рана, `versionName` = тег.
 - FR: фирменная adaptive-иконка (молния на тёмном градиенте) + splash (светлый/тёмный) из `apps/mobile/assets/` через capacitor-assets; пайплайн `pnpm icons`.
 - FR: APK публикуется в GitHub Release (`StockExchange.apk`); установка — по QR из Settings.
-- security: cleartext разрешён (http-панель в локальной сети), HTTPS не запрещается.
+- security: cleartext разрешён (http-панель в локальной сети) через генерируемый `network_security_config.xml` (механизм Cap 9 вместо флага `server.cleartext`), HTTPS не запрещается; edge-to-edge.
 
 ## 8. Нефункциональные требования
 
-- **Безопасность.** Репозиторий публичный: секреты только env/GitHub Secrets/БД. Все приватные эндпоинты за токеном. Публичный доступ — штатно HTTPS (открытый вопрос §11); до HTTPS — закрытый порт.
+- **Безопасность.** Репозиторий публичный: секреты только env/GitHub Secrets/БД. Все приватные эндпоинты за токеном. Публичный доступ — штатно HTTPS (открытый вопрос §11); до HTTPS — закрытый порт. CI безопасности (`security.yml`, push/PR + weekly + вручную, каждая проверка с отчётом-артефактом): OWASP ZAP baseline против поднятого сервера, gitleaks по истории git (allowlist фикстур — `.gitleaks.toml`), CodeQL JS/TS, Trivy fs (CVE/секреты/misconfig) и Docker-образа (CRITICAL/HIGH блокируют), pnpm audit (high блокирует), dependency-review на PR; SARIF — в GitHub code scanning.
 - **Надёжность.** Ни одна сетевая ошибка не роняет процесс; shutdown корректный (stopJobs → close). БД переживает kill -9 (WAL).
 - **Производительность.** API-ответы с децимацией ≤ 2000 точек; БД держится в retention (десятки МБ).
 - **Качество.** Типы строгие (`typecheck` чисто); тесты vitest — 73+, покрытие `src/**` (кроме бутстрапа) **не ниже порогов CI: statements 85 / branches 72 / functions 90 / lines 88** (фактически ~91/80/94/94); сеть мокается, парсеры проверяются живыми фикстурами; `pnpm audit --audit-level=high` чист (transitive-дыры закрываются pnpm overrides в `pnpm-workspace.yaml`).
@@ -171,8 +171,8 @@ node:sqlite (WAL)                            │
 
 ## 10. Деплой и релизный цикл
 
-- **Сервер:** образ `ghcr.io/fast-iq/stockexchange:latest|edge|vX.Y.Z` (multi-stage: build→node:24-slim) в `/opt/stockexchange`; обновление: `deploy/server-update.sh`; секреты — env-файл на хосте, БД — volume.
-- **CI (GitHub Actions):** lint-free pipeline = typecheck → test → coverage-gate → web build → docker publish (на теги); Android — assembleRelease + публикация APK в Release.
+- **Сервер:** образ `ghcr.io/fast-iq/stockexchange:latest|edge|vX.Y.Z` (multi-stage: build + proddeps → `node:24-alpine` с `apk upgrade` и без npm/corepack в рантайме) в `/opt/stockexchange`; обновление: `deploy/server-update.sh`; секреты — env-файл на хосте, БД — volume.
+- **CI (GitHub Actions):** lint-free pipeline = typecheck → test → coverage-gate → web build → docker publish (на теги); Android — assembleRelease + публикация APK в Release; security.yml — см. §8 (ZAP/gitleaks/CodeQL/Trivy/audit, отчёты в артефактах).
 - **Релизный цикл:** правка → тесты → версия+CHANGELOG → commit → tag → CI зелёный → `server-update.sh` на VPS.
 
 ## 11. Открытые вопросы (следующие версии)
