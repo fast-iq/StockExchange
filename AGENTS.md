@@ -19,8 +19,8 @@ CodeQL JS/TS, Trivy fs (vuln+secret+misconfig) и Docker-образ, pnpm audit
 в CI, разбор первых ZAP/Trivy-отчётов. Первые отчёты разобраны (v0.12.1):
 gitleaks — ложный chart_token в фикстуре парсера (.gitleaks.toml), Trivy —
 busybox CVE + tar из npm (образ пересобран: apk upgrade, npm/corepack
-удалены из рантайма), ZAP — неверный флаг -g. Pitfall: zap-baseline exit 3
-= неверные аргументы CLI.
+удалены из рантайма), ZAP — Markdown-отчёт пишется `-w`, не `-M`
+(Pitfall: exit 3 = нераспознанный флаг; `-g` там — генератор конфига).
 Открытые решения: лицензия; ADMIN_TOKEN; HTTPS.
 Подпись релизного APK (критерий приёмки ТЗ §12.5): CN=StockExchange,
 SHA-256 отпечаток сертификата кеystore —
@@ -66,3 +66,4 @@ FB:E7:30:88:34:3C:E9:80:1E:7E:F9:F0:05:CA:F8:EB:A2:E4:3A:46:2C:42:80:3D:CF:B1:46
 | 2026-12-23 | ИРА | v0.12.0: все зависимости на последние стабильные (Capacitor 9.2.1: AGP 9.4.1/Gradle 9.8.2/SDK 37/minSdk 26, миграция android-проекта по чистому шаблону); security.yml: ZAP baseline + gitleaks + CodeQL + Trivy fs/image + pnpm audit + dependency-review, отчёты-артефакты |
 | 2026-12-23 | ИРА | v0.12.1: доводка security-CI по первым отчётам — .gitleaks.toml (фикстуры парсера), ZAP без -g, Dockerfile: apk upgrade + runtime без npm/corepack; APK v0.12.0 собран и выложен CI (зелёно) |
 | 2026-12-23 | ИРА | docs: ТЗ 1.1 приведён к v0.12.1 (Capacitor 9, hardened-образ, security-CI); приёмка §12.1/§12.3/§12.5 проверена локально (вердикт sell_plan c reasons, токен не утекает, CN=StockExchange + отпечаток в AGENTS.md) |
+| 2026-12-23 | ИРА | v0.12.2: ZAP baseline -w вместо несуществующего -M (exit 3 = нераспознанный флаг); gitleaks/Trivy/CodeQL/audit зелёные с v0.12.1 |
