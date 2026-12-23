@@ -5,6 +5,7 @@ import { backfillOkxCandles, fetchOkxCandles, OKX_SYMBOL } from "./collectors/ok
 import { BC_PAGES, fetchBcPage, type BcPage } from "./collectors/bestchange.js";
 import { fetchSeason } from "./collectors/season.js";
 import { runAlertCycle } from "./alerts.js";
+import { runWatchdog } from "./analytics/watchdog.js";
 
 export interface Jobs {
   timers: NodeJS.Timeout[];
@@ -72,6 +73,14 @@ export function startJobs(db: DatabaseSync, cfg: Config, log: (msg: string) => v
   const boot = setTimeout(alertTick, 180_000);
   timers.push(setInterval(alertTick, 600_000));
   (timers as unknown as { boot?: NodeJS.Timeout }).boot = boot;
+
+  // Watchdog: collector silence control, every 5 min (first pass once bootstrap had a chance).
+  const watchdogTick = () =>
+    guard("watchdog", async () => {
+      await runWatchdog(db, cfg.poll, log);
+    })();
+  timers.push(setTimeout(watchdogTick, 240_000));
+  timers.push(setInterval(watchdogTick, 300_000));
 
   return { timers };
 }

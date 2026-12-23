@@ -65,6 +65,17 @@ function TelegramCard({ settings, reload }: { settings: SettingsResp | null; rel
           />
           Оповещать в Telegram при смене вердикта (не чаще раза в 30 минут)
         </label>
+        <label className="flex items-center gap-2 text-sm text-zinc-300">
+          <input
+            type="checkbox"
+            checked={settings?.watchdog?.enabled ?? true}
+            onChange={async (e) => {
+              try { await apiPost("/api/settings", { watchdog: { enabled: e.target.checked } }); reload(); } catch { /* ignore */ }
+            }}
+            className="h-4 w-4 accent-emerald-500"
+          />
+          Следить за молчанием коллекторов (оповестить и напоминать раз в 6 часов)
+        </label>
         <input
           type="password"
           value={botToken}

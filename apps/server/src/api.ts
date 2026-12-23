@@ -7,6 +7,7 @@ import { BC_PAGES, type BcPage } from "./collectors/bestchange.js";
 import { buildRateHistory } from "./analytics/history.js";
 import { buildRecommendation, effectiveSnapshot } from "./analytics/recommendation.js";
 import { alertsEnabled, resolveTelegram } from "./alerts.js";
+import { watchdogEnabled } from "./analytics/watchdog.js";
 import { tgSendMessage } from "./telegram.js";
 import pkg from "../package.json" with { type: "json" };
 
@@ -75,17 +76,19 @@ export function registerApi(app: FastifyInstance, db: DatabaseSync, cfg: Config)
     return {
       telegram: { botTokenSet: tg.botToken !== "", botTokenMask: mask, fromEnv: !tg.fromDb && tg.botToken !== "", chatId: tg.chatId },
       alerts: { enabled: alertsEnabled(db) },
+      watchdog: { enabled: watchdogEnabled(db) },
     };
   }
 
   app.get("/api/settings", async () => settingsPayload());
 
   app.post("/api/settings", async (req) => {
-    const body = req.body as { telegram?: { botToken?: string; chatId?: string }; alerts?: { enabled?: boolean } } | null;
+    const body = req.body as { telegram?: { botToken?: string; chatId?: string }; alerts?: { enabled?: boolean }; watchdog?: { enabled?: boolean } } | null;
     const tg = body?.telegram ?? {};
     if (typeof tg.botToken === "string" && tg.botToken.trim() !== "") setSetting(db, "tg_bot_token", tg.botToken.trim());
     if (typeof tg.chatId === "string") setSetting(db, "tg_chat_id", tg.chatId.trim());
     if (typeof body?.alerts?.enabled === "boolean") setSetting(db, "alerts_enabled", body.alerts.enabled ? "1" : "0");
+    if (typeof body?.watchdog?.enabled === "boolean") setSetting(db, "watchdog.enabled", body.watchdog.enabled ? "1" : "0");
     return { ok: true, ...settingsPayload() };
   });
 
