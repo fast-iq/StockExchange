@@ -11,13 +11,13 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@fastify/static": "^10.1.12",
+    "@fastify/static": "^11.0.0",
     "fastify": "^5"
   },
   "devDependencies": {
-    "@types/node": "^24",
+    "@types/node": "^26",
     "tsx": "^4",
-    "typescript": "^5",
-    "vitest": "^4"
+    "typescript": "^7",
+    "vitest": "^5"
   }
 }
