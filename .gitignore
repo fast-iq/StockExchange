@@ -1,0 +1,28 @@
+# deps
+node_modules/
+.pnpm-store/
+
+# builds
+dist/
+build/
+apps/android/android/
+*.apk
+
+# runtime data
+*.sqlite
+*.sqlite-journal
+data/
+
+# secrets & local env
+.env
+.env.*
+!.env.example
+*.pem
+*.keystore
+*.jks
+
+# misc
+.DS_Store
+*.log
+coverage/
+.vite/
