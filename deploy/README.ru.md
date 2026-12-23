@@ -5,6 +5,20 @@
 
 ## Быстрый старт на сервере
 
+Рекомендуемый путь — скрипты (идемпотентны, вопросы по-русски):
+
+```sh
+git clone https://github.com/fast-iq/StockExchange.git /opt/stockexchange
+cd /opt/stockexchange
+sudo bash deploy/server-setup.sh      # первый запуск (создаст env-файл)
+sudo bash deploy/server-update.sh     # обновление (pull + apt + cleanup)
+sudo bash deploy/status.sh            # диагностика одной командой
+```
+
+Подробный распорядок и типовые проблемы — `deploy/RUNBOOK.ru.md`.
+
+Ручная альтернатива:
+
 ```sh
 sudo install -d -m 700 /etc/stockexchange
 sudo tee /etc/stockexchange/stockexchange.env >/dev/null <<'EOF'
