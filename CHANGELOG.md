@@ -2,6 +2,18 @@
 
 Формат — Keep a Changelog, версионирование — SemVer.
 
+## [0.12.5] — 2026-12-23
+
+### Добавлено
+
+- Security-заголовки на все ответы сервера (закрытие Medium-находок
+  ZAP baseline): строгая CSP (same-origin, без inline-скриптов — билд
+  Vite чистый), X-Content-Type-Options, X-Frame-Options, Referrer-Policy,
+  Permissions-Policy, COOP/COEP. UI проверен в браузере под CSP:
+  дашборд, графики, вывод, сезон, QR настроек — без ошибок консоли;
+  мобильная оболочка Capacitor грузит документ локально и CSP не
+  касается. Модуль server/src/security-headers.ts + тесты.
+
 ## [0.12.4] — 2026-12-23
 
 ### Исправлено

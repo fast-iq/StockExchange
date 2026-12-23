@@ -5,12 +5,14 @@ import fastifyStatic from "@fastify/static";
 import { loadConfig } from "./config.js";
 import { openDb } from "./store/db.js";
 import { registerApi } from "./api.js";
+import { registerSecurityHeaders } from "./security-headers.js";
 import { startJobs, stopJobs } from "./scheduler.js";
 
 const cfg = loadConfig();
 const db = openDb(cfg.dbPath);
 
 const app = Fastify({ logger: { transport: undefined, level: "info" } });
+registerSecurityHeaders(app);
 const webDist = resolve(process.env.WEB_DIST ?? "../web/dist");
 if (existsSync(resolve(webDist, "index.html"))) {
   await app.register(fastifyStatic, { root: webDist });
