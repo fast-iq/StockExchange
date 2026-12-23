@@ -12,10 +12,5 @@
     "start": "pnpm --filter @stockexchange/server start",
     "test": "pnpm --filter @stockexchange/server test",
     "typecheck": "pnpm -r typecheck"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild"
-    ]
   }
 }
