@@ -8,10 +8,19 @@ export function setToken(t: string): void {
 }
 
 export async function api<T>(path: string): Promise<T> {
+  return request<T>(path, "GET");
+}
+
+export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
+  return request<T>(path, "POST", body);
+}
+
+async function request<T>(path: string, method: "GET" | "POST", body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
   const t = getToken();
   if (t) headers["x-auth-token"] = t;
-  const res = await fetch(path, { headers });
+  if (body !== undefined) headers["content-type"] = "application/json";
+  const res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
   if (!res.ok) throw new Error(`${res.status} ${path}`);
   return (await res.json()) as T;
 }
@@ -27,3 +36,15 @@ export interface SeasonPoint { day: string; score: number }
 export interface SeasonResp { latest: SeasonPoint | null; series: SeasonPoint[] }
 export interface CollectorStatus { name: string; last_ok_ts: number | null; last_error: string | null }
 export interface StatusResp { collectors: CollectorStatus[] }
+export interface RatePoint { ts: number; rate: number }
+export interface RatesResp {
+  days: number;
+  usdtCard: RatePoint[];
+  usdtSbp: RatePoint[];
+  usdtRub: RatePoint[];
+  zecDirect: RatePoint[];
+  zecViaUsdt: RatePoint[];
+}
+export interface SettingsResp {
+  telegram: { botTokenSet: boolean; botTokenMask: string | null; fromEnv?: boolean; chatId: string };
+}

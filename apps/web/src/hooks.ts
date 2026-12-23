@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
 
-export function usePoll<T>(path: string, ms = 30_000): { data: T | null; error: string | null } {
+export function usePoll<T>(path: string, ms = 30_000): { data: T | null; error: string | null; refetch: () => void } {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     let alive = true;
-    const tick = () =>
+    const poll = () =>
       api<T>(path)
         .then((d) => {
           if (alive) {
@@ -15,12 +16,12 @@ export function usePoll<T>(path: string, ms = 30_000): { data: T | null; error: 
           }
         })
         .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : String(e)));
-    void tick();
-    const t = setInterval(tick, ms);
+    poll();
+    const t = setInterval(poll, ms);
     return () => {
       alive = false;
       clearInterval(t);
     };
-  }, [path, ms]);
-  return { data, error };
+  }, [path, ms, tick]);
+  return { data, error, refetch: () => setTick((x) => x + 1) };
 }

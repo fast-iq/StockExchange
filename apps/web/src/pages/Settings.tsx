@@ -1,15 +1,101 @@
 import { useState } from "react";
-import { getToken, setToken } from "../api.js";
+import { apiPost, getToken, setToken } from "../api.js";
+import type { SettingsResp } from "../api.js";
 import { usePoll } from "../hooks.js";
 import type { StatusResp } from "../api.js";
 import { fmtTime } from "../fmt.js";
+
+type TgState = { saving: boolean; msg: string | null; err: boolean };
+
+function TelegramCard({ settings, reload }: { settings: SettingsResp | null; reload: () => void }) {
+  const [botToken, setBotToken] = useState("");
+  const [chatId, setChatId] = useState(settings?.telegram.chatId ?? "");
+  const [st, setSt] = useState<TgState>({ saving: false, msg: null, err: false });
+  const tg = settings?.telegram;
+
+  async function save(): Promise<boolean> {
+    setSt({ saving: true, msg: null, err: false });
+    try {
+      const body: Record<string, unknown> = { telegram: { chatId } };
+      if (botToken.trim() !== "") body.telegram = { ...(body.telegram as object), botToken: botToken.trim() };
+      await apiPost("/api/settings", body);
+      setBotToken("");
+      setSt({ saving: false, msg: "Сохранено.", err: false });
+      reload();
+      return true;
+    } catch (e) {
+      setSt({ saving: false, msg: e instanceof Error ? e.message : String(e), err: true });
+      return false;
+    }
+  }
+
+  async function test() {
+    if (!(await save())) return;
+    setSt((s) => ({ ...s, saving: true }));
+    try {
+      const res = await apiPost<{ ok: boolean; error?: string }>("/api/settings/telegram-test");
+      setSt({ saving: false, msg: res.ok ? "Проверка: сообщение отправлено ✓" : `Ошибка: ${res.error}`, err: !res.ok });
+    } catch (e) {
+      setSt({ saving: false, msg: e instanceof Error ? e.message : String(e), err: true });
+    }
+  }
+
+  const input = "w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm outline-none focus:border-emerald-500";
+  return (
+    <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+      <h2 className="mb-2 font-semibold">Telegram-оповещения</h2>
+      <p className="mb-3 text-sm text-zinc-400">
+        Токен бота от @BotFather и chat_id канала/чата.{" "}
+        {tg?.botTokenSet ? (
+          <span className="text-emerald-300">Бот настроен ({tg.botTokenMask}{tg.fromEnv ? ", из переменных окружения" : ""}).</span>
+        ) : (
+          <span className="text-zinc-500">Бот ещё не настроен.</span>
+        )}
+      </p>
+      <div className="grid gap-2">
+        <input
+          type="password"
+          value={botToken}
+          onChange={(e) => { setBotToken(e.target.value); setSt({ ...st, msg: null }); }}
+          placeholder={tg?.botTokenSet ? "новый токен (оставьте пустым, чтобы не менять)" : "123456:ABC-DEF…"}
+          className={input}
+        />
+        <input
+          value={chatId}
+          onChange={(e) => { setChatId(e.target.value); setSt({ ...st, msg: null }); }}
+          placeholder="chat_id: число или @имя_канала"
+          className={input}
+        />
+        <div className="flex gap-2">
+          <button
+            onClick={() => void save()}
+            disabled={st.saving}
+            className="rounded-lg bg-emerald-500/20 px-4 py-2 text-sm font-medium text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-50"
+          >
+            Сохранить
+          </button>
+          <button
+            onClick={() => void test()}
+            disabled={st.saving}
+            className="rounded-lg bg-zinc-800 px-4 py-2 text-sm text-zinc-200 hover:bg-zinc-700 disabled:opacity-50"
+          >
+            Проверить
+          </button>
+        </div>
+        {st.msg && <div className={`text-sm ${st.err ? "text-orange-300" : "text-emerald-300"}`}>{st.msg}</div>}
+      </div>
+    </div>
+  );
+}
 
 export default function Settings() {
   const [token, setLocal] = useState(getToken());
   const [saved, setSaved] = useState(false);
   const status = usePoll<StatusResp>("/api/status", 60_000);
+  const settings = usePoll<SettingsResp>("/api/settings", 300_000);
   return (
     <div className="grid gap-4 md:grid-cols-2">
+      <TelegramCard settings={settings.data} reload={settings.refetch} />
       <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
         <h2 className="mb-2 font-semibold">Токен доступа</h2>
         <p className="mb-3 text-sm text-zinc-400">
@@ -32,7 +118,7 @@ export default function Settings() {
         </div>
         {saved && <div className="mt-2 text-sm text-emerald-300">Сохранено.</div>}
       </div>
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+      <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 md:col-span-2">
         <h2 className="mb-2 font-semibold">Состояние коллекторов</h2>
         <div className="space-y-1.5 text-sm">
           {(status.data?.collectors ?? []).map((c) => (

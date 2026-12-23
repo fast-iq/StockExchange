@@ -30,7 +30,7 @@ export default function App() {
   const [meta, setMeta] = useState<{ version: string } | null>(null);
   const [price, setPrice] = useState<number | null>(null);
   useEffect(() => {
-    void api<{ version: string }>("/api/meta").then(setMeta).catch(() => setMeta({ version: "?" }));
+    void api<{ version: string }>("/api/meta").then(setMeta).catch(() => setMeta({ version: __APP_VERSION__ }));
     const tick = () => void api<EffectiveResp>("/api/effective").then((d) => setPrice(d.zecUsdt)).catch(() => undefined);
     tick();
     const t = setInterval(tick, 30_000);

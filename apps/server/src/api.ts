@@ -1,19 +1,21 @@
 import type { FastifyInstance } from "fastify";
 import type { DatabaseSync } from "node:sqlite";
 import type { Config } from "./config.js";
-import { getCandles, getLatestBcPage, getLatestClose, getSeason, getStatuses } from "./store/repo.js";
+import { getBestRateSnapshots, getCandles, getLatestBcPage, getLatestClose, getSeason, getSetting, getStatuses, setSetting } from "./store/repo.js";
 import { OKX_SYMBOL, OKX_TFS, type OkxTf } from "./collectors/okx.js";
 import { BC_PAGES, type BcPage } from "./collectors/bestchange.js";
 import { computeEffective } from "./analytics/effective.js";
+import { buildRateHistory } from "./analytics/history.js";
+import { tgSendMessage } from "./telegram.js";
 import pkg from "../package.json" with { type: "json" };
 
 const DAY = 86_400_000;
 
 export function registerApi(app: FastifyInstance, db: DatabaseSync, cfg: Config): void {
-  // Guard: ADMIN_TOKEN protects everything except health (v0.1; auth hardening in v0.2).
+  // Guard: ADMIN_TOKEN protects everything except health/meta (auth hardening in later versions).
   app.addHook("onRequest", async (req, reply) => {
     if (!cfg.adminToken) return;
-    if (req.url === "/api/health" || !req.url.startsWith("/api")) return;
+    if (req.url === "/api/health" || req.url === "/api/meta" || !req.url.startsWith("/api")) return;
     if (req.headers["x-auth-token"] !== cfg.adminToken) {
       await reply.code(401).send({ error: "unauthorized" });
     }
@@ -22,7 +24,10 @@ export function registerApi(app: FastifyInstance, db: DatabaseSync, cfg: Config)
   app.get("/api/meta", async () => ({
     name: "StockExchange",
     version: pkg.version,
-    endpoints: ["/api/health", "/api/status", "/api/candles", "/api/withdraw/latest", "/api/season", "/api/effective"],
+    endpoints: [
+      "/api/health", "/api/status", "/api/candles", "/api/withdraw/latest", "/api/season",
+      "/api/effective", "/api/rates/history", "/api/settings", "/api/settings/telegram-test",
+    ],
   }));
 
   app.get("/api/health", async () => ({ ok: true, ts: Date.now() }));
@@ -60,5 +65,48 @@ export function registerApi(app: FastifyInstance, db: DatabaseSync, cfg: Config)
       usdtCard: bestOf("usdt-trc20-card"),
       usdtSbp: bestOf("usdt-trc20-sbp"),
     });
+  });
+
+  app.get("/api/rates/history", async (req) => {
+    const days = Math.min(Math.max(Number((req.query as { days?: string }).days ?? 7) || 7, 1), 730);
+    return buildRateHistory(db, OKX_SYMBOL, days);
+  });
+
+  // ---- settings (Telegram bot config stored in DB; env as fallback) ----
+
+  function resolveTelegram(): { botToken: string; chatId: string; fromDb: boolean } {
+    const botToken = getSetting(db, "tg_bot_token") ?? process.env.TELEGRAM_BOT_TOKEN ?? "";
+    const chatId = getSetting(db, "tg_chat_id") ?? process.env.TELEGRAM_CHAT_ID ?? "";
+    const fromDb = getSetting(db, "tg_bot_token") !== null;
+    return { botToken, chatId, fromDb };
+  }
+
+  app.get("/api/settings", async () => {
+    const tg = resolveTelegram();
+    const mask = tg.botToken ? `${tg.botToken.slice(0, 4)}••••${tg.botToken.slice(-4)}` : null;
+    return { telegram: { botTokenSet: tg.botToken !== "", botTokenMask: mask, fromEnv: !tg.fromDb && tg.botToken !== "", chatId: tg.chatId } };
+  });
+
+  app.post("/api/settings", async (req) => {
+    const body = req.body as { telegram?: { botToken?: string; chatId?: string } } | null;
+    const tg = body?.telegram ?? {};
+    if (typeof tg.botToken === "string" && tg.botToken.trim() !== "") setSetting(db, "tg_bot_token", tg.botToken.trim());
+    if (typeof tg.chatId === "string") setSetting(db, "tg_chat_id", tg.chatId.trim());
+    const cur = resolveTelegram();
+    return {
+      ok: true,
+      telegram: {
+        botTokenSet: cur.botToken !== "",
+        botTokenMask: cur.botToken ? `${cur.botToken.slice(0, 4)}••••${cur.botToken.slice(-4)}` : null,
+        chatId: cur.chatId,
+      },
+    };
+  });
+
+  app.post("/api/settings/telegram-test", async () => {
+    const tg = resolveTelegram();
+    if (!tg.botToken || !tg.chatId) return { ok: false, error: "Заполните токен бота и chat_id" };
+    const res = await tgSendMessage(tg.botToken, tg.chatId, "StockExchange: тестовое сообщение ✓");
+    return res.ok ? { ok: true } : { ok: false, error: res.description ?? "send failed" };
   });
 }

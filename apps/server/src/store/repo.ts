@@ -86,6 +86,32 @@ export function getSeason(db: DatabaseSync, sinceDay: string): Array<{ day: stri
   }>;
 }
 
+export function setSetting(db: DatabaseSync, key: string, value: string): void {
+  db.prepare(
+    `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+  ).run(key, value, Date.now());
+}
+
+export function getSetting(db: DatabaseSync, key: string): string | null {
+  const row = db.prepare(`SELECT value FROM settings WHERE key = ?`).get(key) as { value: string } | undefined;
+  return row?.value ?? null;
+}
+
+export interface PageSnapshot {
+  ts: number;
+  best: number;
+}
+
+/** Per collection snapshot, the best (max) rate on a page — the tradeable quote. */
+export function getBestRateSnapshots(db: DatabaseSync, page: string, fromTs: number): PageSnapshot[] {
+  return db
+    .prepare(
+      `SELECT ts, MAX(rate) AS best FROM bc_rates WHERE page = ? AND ts >= ? GROUP BY ts ORDER BY ts ASC`,
+    )
+    .all(page, fromTs) as unknown as PageSnapshot[];
+}
+
 export function getStatuses(db: DatabaseSync): Array<{ name: string; last_ok_ts: number | null; last_error: string | null }> {
   return db.prepare(`SELECT name, last_ok_ts, last_error FROM collector_status ORDER BY name`).all() as unknown as Array<{
     name: string;
