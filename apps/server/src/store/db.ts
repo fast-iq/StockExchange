@@ -57,5 +57,7 @@ export function openDb(path: string): DatabaseSync {
   } catch {
     /* column already present */
   }
+  // v0.11.1: watchdog state was briefly stored under a key corrupted by a stray U+2026
+  db.exec("UPDATE settings SET key = 'watchdog.state' WHERE key = 'watchdog.sta\u2026ate'");
   return db;
 }

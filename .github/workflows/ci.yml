@@ -16,6 +16,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm --filter ./apps/server coverage
       - run: pnpm build
       - run: pnpm audit --audit-level=high
         continue-on-error: false

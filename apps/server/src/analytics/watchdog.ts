@@ -102,7 +102,7 @@ export function watchdogEnabled(db: DatabaseSync): boolean {
   return getSetting(db, "watchdog.enabled") !== "0";
 }
 
-const STATE_KEY = "watchdog.sta…ate";
+const STATE_KEY = "watchdog.state";
 
 /** IO wrapper: evaluate + notify. Safe to call on a fixed interval. */
 export async function runWatchdog(
