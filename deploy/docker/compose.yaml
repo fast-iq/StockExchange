@@ -1,0 +1,28 @@
+name: stockexchange
+
+services:
+  server:
+    image: ghcr.io/fast-iq/stockexchange-server:${IMAGE_TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    restart: unless-stopped
+    init: true
+    environment:
+      PORT: "8080"
+      DB_PATH: /data/stockexchange.sqlite
+      ADMIN_TOKEN: "${ADMI…et ADMIN_TOKEN in the host env file}"
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+      TELEGRAM_CHAT_ID: "${TELEGRAM_CHAT_ID:-}"
+    volumes:
+      - data:/data
+    ports:
+      # Публикация решается на этапе v0.2 (см. deploy/README.ru.md):
+      # по умолчанию только localhost, чтобы не переться на 80/443 StockKeeper.
+      - "${BIND_ADDR:-127.0.0.1}:${HOST_PORT:-8081}:8080"
+    mem_limit: 256m
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  data:

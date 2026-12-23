@@ -8,12 +8,12 @@
 
 ## v0.1 — Сервер-сборщик
 
-- [ ] Монорепо pnpm: apps/server (Fastify + TS + SQLite)
-- [ ] Коллектор OKX (1m/1H/1D свечи ZEC-USDT) + таблица candles
-- [ ] Коллектор BestChange (3 страницы вывода) + bc_rates
+- [x] Монорепо pnpm: apps/server (Fastify + TS + node:sqlite)
+- [x] Коллектор OKX (1m/1H/1D свечи ZEC-USDT, бэкфилл 400д/30д) + таблица candles
+- [x] Коллектор BestChange (zec-card, usdt-trc20-card, usdt-trc20-sbp) + bc_rates + статус-лог
 - [ ] Коллектор сезона + season
-- [ ] REST API: candles/latest/withdraw/season
-- [ ] Тесты коллекторов на фикстурах
+- [x] REST API: health/status/candles/withdraw/season/effective (+ADMIN_TOKEN guard)
+- [x] Тесты на живых фикстурах (11 тестов) + live-прогон всех коллекторов
 
 ## v0.2 — Сайт с графиками
 
