@@ -43,3 +43,4 @@ Docker-образ, CI: ci.yml + docker.yml (GHCR) + dependabot. CI зелёны�
 | 2026-12-23 | ИРА | CI доведён до зелёного: pnpm-allowBuilds, @fastify/static ^10 (GHSA-83w8-p2f5-377r), Dockerfile-копирования, actions-мажоры; GHCR-образ публично пуллится (latest, v0.2.0 проверены HTTP 200) |
 | 2026-12-23 | ИРА | FIX: маскирование write_file испортило compose.yaml и api.ts ('…' внутри строк) — восстановлено байт-в-байт через python |
 | 2026-12-23 | ИРА | v0.2.1: deploy-скрипты setup/update/status + RUNBOOK (по образцу StockKeeper) |
+| 2026-12-23 | ИРА | v0.3.0: три графика с тултипами, Telegram-настройки из панели, /api/rates/history, ADMIN_TOKEN_FILE; pitfall: JSX-children рендерятся eagerly — guard только через thunk |

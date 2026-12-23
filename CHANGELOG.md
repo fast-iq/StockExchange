@@ -18,7 +18,7 @@
   `POST /api/settings/telegram-test`.
 - Новый API: `GET /api/rates/history?days=N` (история курсов с
   прореживанием до 2000 точек).
-- `ADMIN_TOKEN_FILE` — токен можноmounted-файлом, не только env.
+- `ADMIN_TOKEN_FILE` — токен можно задать mounted-файлом, не только env.
 
 ### Исправлено
 
