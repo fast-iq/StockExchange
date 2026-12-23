@@ -44,3 +44,5 @@ Docker-образ, CI: ci.yml + docker.yml (GHCR) + dependabot. CI зелёны�
 | 2026-12-23 | ИРА | FIX: маскирование write_file испортило compose.yaml и api.ts ('…' внутри строк) — восстановлено байт-в-байт через python |
 | 2026-12-23 | ИРА | v0.2.1: deploy-скрипты setup/update/status + RUNBOOK (по образцу StockKeeper) |
 | 2026-12-23 | ИРА | v0.3.0: три графика с тултипами, Telegram-настройки из панели, /api/rates/history, ADMIN_TOKEN_FILE; pitfall: JSX-children рендерятся eagerly — guard только через thunk |
+| 2026-12-23 | ИРА | v0.4.0: обзор-экран решения (вердикт+причины+перцентиль+спарклайн), /api/recommendation |
+| 2026-12-23 | ИРА | v0.5.0: alert-движок Telegram (смена вердикта, cooldown 30м, тумблер в настройках); рекомендация вынесена в analytics/recommendation.ts |

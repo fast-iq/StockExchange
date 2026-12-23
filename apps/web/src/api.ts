@@ -47,6 +47,7 @@ export interface RatesResp {
 }
 export interface SettingsResp {
   telegram: { botTokenSet: boolean; botTokenMask: string | null; fromEnv?: boolean; chatId: string };
+  alerts?: { enabled: boolean };
 }
 export interface Decision {
   verdict: "sell_now" | "sell_plan" | "hold" | "not_sell";

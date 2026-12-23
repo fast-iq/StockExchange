@@ -53,6 +53,17 @@ function TelegramCard({ settings, reload }: { settings: SettingsResp | null; rel
         )}
       </p>
       <div className="grid gap-2">
+        <label className="flex items-center gap-2 text-sm text-zinc-300">
+          <input
+            type="checkbox"
+            checked={tg ? (settings?.alerts?.enabled ?? true) : true}
+            onChange={async (e) => {
+              try { await apiPost("/api/settings", { alerts: { enabled: e.target.checked } }); reload(); } catch { /* ignore */ }
+            }}
+            className="h-4 w-4 accent-emerald-500"
+          />
+          Оповещать в Telegram при смене вердикта (не чаще раза в 30 минут)
+        </label>
         <input
           type="password"
           value={botToken}

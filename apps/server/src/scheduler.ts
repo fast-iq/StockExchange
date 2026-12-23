@@ -4,6 +4,7 @@ import { insertBcSnapshot, setCollectorStatus, upsertCandles, upsertSeason } fro
 import { backfillOkxCandles, fetchOkxCandles, OKX_SYMBOL } from "./collectors/okx.js";
 import { BC_PAGES, fetchBcPage, type BcPage } from "./collectors/bestchange.js";
 import { fetchSeason } from "./collectors/season.js";
+import { runAlertCycle } from "./alerts.js";
 
 export interface Jobs {
   timers: NodeJS.Timeout[];
@@ -63,9 +64,20 @@ export function startJobs(db: DatabaseSync, cfg: Config, log: (msg: string) => v
   }, 60_000);
   every("season", cfg.poll.seasonMs, async () => upsertSeason(db, await fetchSeason()));
 
+  // Alert engine: first check 3 min after boot (collectors fill data), then every 10 min.
+  const alertTick = () =>
+    guard("alerts", async () => {
+      await runAlertCycle(db, log);
+    })();
+  const boot = setTimeout(alertTick, 180_000);
+  timers.push(setInterval(alertTick, 600_000));
+  (timers as unknown as { boot?: NodeJS.Timeout }).boot = boot;
+
   return { timers };
 }
 
 export function stopJobs(jobs: Jobs): void {
   for (const t of jobs.timers) clearInterval(t);
+  const boot = (jobs.timers as unknown as { boot?: NodeJS.Timeout }).boot;
+  if (boot) clearTimeout(boot);
 }
