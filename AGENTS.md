@@ -6,7 +6,10 @@
 (скриншоты: дашборд, свечи ZEC-USDT 4 периода, сезон с порогами):
 Vite 8 + React 19 + Tailwind 4 + lightweight-charts v5, тёмная тема,
 hash-навигация 5 вкладок. Сервер раздаёт статику (SPA-fallback), единый
-Docker-образ, CI: ci.yml + docker.yml (GHCR) + dependabot. OKX бэкфиллит
+Docker-образ, CI: ci.yml + docker.yml (GHCR) + dependabot. CI зелёный,
+образ ghcr.io/fast-iq/stockexchange публично пуллится (latest и v0.2.0
+проверены анонимным 200). Pitfall: pnpm 12 — разрешения build-скриптов
+в pnpm-workspace.yaml (allowBuilds), не в package.json. OKX бэкфиллит
 5m/4H; 1D 395 дней без разрывов. BestChange: IP этой машины в 429-бане
 (не наша ошибка) — на VPS проверять после первого опроса; парсер покрыт
 тестами на живом HTML. Следующий шаг: v0.3 — Telegram-алерты (grammy),
@@ -37,3 +40,4 @@ Docker-образ, CI: ci.yml + docker.yml (GHCR) + dependabot. OKX бэкфил
 | 2026-12-23 | ИРА | v0.1.0: сервер-сборщик (OKX/BestChange/season), REST API, тесты, live-прогон, deploy/docker |
 | 2026-12-23 | ИРА | v0.1.1: публикация — свой порт HTTP+токен |
 | 2026-12-23 | ИРА | v0.2.0: веб (графики/вывод/сезон/настройки), статика в сервере, CI+GHCR, браузерная проверка |
+| 2026-12-23 | ИРА | CI доведён до зелёного: pnpm-allowBuilds, @fastify/static ^10 (GHSA-83w8-p2f5-377r), Dockerfile-копирования, actions-мажоры; GHCR-образ публично пуллится (latest, v0.2.0 проверены HTTP 200) |
