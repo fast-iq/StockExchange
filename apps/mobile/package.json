@@ -1,17 +1,19 @@
 {
   "name": "@stockexchange/mobile",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "scripts": {
     "sync": "pnpm --filter @stockexchange/web build && rm -rf dist && cp -r ../web/dist dist && cap sync android",
-    "apk": "cd android && ./gradlew assembleDebug"
+    "apk": "cd android && ./gradlew assembleDebug",
+    "icons": "capacitor-assets generate --android"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
     "@capacitor/core": "^8.0.0"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^8.0.0"
   }
 }

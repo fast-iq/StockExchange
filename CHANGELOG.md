@@ -2,6 +2,16 @@
 
 Формат — Keep a Changelog, версионирование — SemVer.
 
+## [0.8.0] — 2026-12-23
+
+### Добавлено
+
+- Собственная иконка Android-приложения: фасетная изумрудная молния на
+  тёмном градиенте с мини-графиком. Полные слои adaptive-иконки
+  (foreground/background) и все legacy-размеры генерируются из
+  `apps/mobile/assets/` командой `pnpm --filter @stockexchange/mobile icons`
+  (@capacitor/assets).
+
 ## [0.7.0] — 2026-12-23
 
 ### Исправлено
