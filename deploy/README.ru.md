@@ -39,5 +39,6 @@ HOST_PORT=8082   # или любой свободный
 видит этот адрес. Если позже захочется TLS — Caddy-фронт с сертификатом
 через DNS-01 на этот же порт, это отдельная задача (v1.x).
 
-GHCR-образ `ghcr.io/fast-iq/stockexchange-server` начнём публиковать воркфлоу
-на main вместе с фронтом (v0.2). До этого — сборка `--build` на хосте.
+GHCR-образ `ghcr.io/fast-iq/stockexchange` публикуется воркфлоу
+`docker.yml` на push в main (`latest` + `sha-…`) и на теги `v*`. На хосте:
+`IMAGE_TAG=latest docker compose ... pull && docker compose ... up -d`.

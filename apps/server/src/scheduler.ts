@@ -34,8 +34,9 @@ export function startJobs(db: DatabaseSync, cfg: Config, log: (msg: string) => v
 
   // Bootstrapping runs sequentially to keep a gentle request rate.
   void (async () => {
-    await guard("okx-backfill-1d", async () => backfillOkxCandles("1D", 400, (rows) => upsertCandles(db, OKX_SYMBOL, "1D", rows)))();
-    await guard("okx-backfill-1h", async () => backfillOkxCandles("1H", 30, (rows) => upsertCandles(db, OKX_SYMBOL, "1H", rows)))();
+    for (const [tf, days] of [["1D", 400], ["1H", 30], ["4H", 400], ["5m", 2]] as const) {
+      await guard(`okx-backfill-${tf}`, async () => backfillOkxCandles(tf, days, (rows) => upsertCandles(db, OKX_SYMBOL, tf, rows)))();
+    }
     for (const page of Object.keys(BC_PAGES) as BcPage[]) {
       await guard(`bestchange:${page}`, async () => insertBcSnapshot(db, page, Date.now(), await fetchBcPage(page)))();
       await new Promise((r) => setTimeout(r, 4000));
@@ -47,6 +48,8 @@ export function startJobs(db: DatabaseSync, cfg: Config, log: (msg: string) => v
   every("okx-1h1d", cfg.poll.okx1h1dMs, async () => {
     let n = upsertCandles(db, OKX_SYMBOL, "1H", await fetchOkxCandles("1H", 300));
     n += upsertCandles(db, OKX_SYMBOL, "1D", await fetchOkxCandles("1D", 300));
+    n += upsertCandles(db, OKX_SYMBOL, "5m", await fetchOkxCandles("5m", 300));
+    n += upsertCandles(db, OKX_SYMBOL, "4H", await fetchOkxCandles("4H", 300));
     return n;
   });
   // ±jitter: bestchange bans bursts/fixed-interval fingerprints quickly.

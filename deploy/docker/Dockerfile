@@ -4,9 +4,14 @@ WORKDIR /app
 RUN npm install --global corepack@latest && corepack enable pnpm
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/server/package.json apps/server/
+COPY apps/web/package.json apps/web/
 RUN pnpm install --frozen-lockfile
-COPY apps/server apps/server
-RUN pnpm --filter @stockexchange/server build
+COPY tsconfig.base.json ./
+COPY apps/server/package.json apps/server/tsconfig.json apps/server/
+COPY apps/web/package.json apps/web/tsconfig.json apps/web/vite.config.ts apps/web/
+COPY apps/server/src apps/server/src
+COPY apps/web apps/web
+RUN pnpm build
 
 FROM docker.io/library/node:24-alpine
 WORKDIR /app
@@ -17,9 +22,11 @@ COPY apps/server/package.json apps/server/
 RUN pnpm install --frozen-lockfile --prod --filter @stockexchange/server \
   && mkdir -p /data && chown node:node /data
 COPY --from=build /app/apps/server/dist apps/server/dist
+COPY --from=build /app/apps/web/dist apps/web/dist
 ENV PORT=8080
 ENV HOST=0.0.0.0
 ENV DB_PATH=/data/stockexchange.sqlite
+ENV WEB_DIST=/app/apps/web/dist
 USER node
 VOLUME /data
 EXPOSE 8080

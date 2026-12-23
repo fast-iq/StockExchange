@@ -13,13 +13,13 @@ export function registerApi(app: FastifyInstance, db: DatabaseSync, cfg: Config)
   // Guard: ADMIN_TOKEN protects everything except health (v0.1; auth hardening in v0.2).
   app.addHook("onRequest", async (req, reply) => {
     if (!cfg.adminToken) return;
-    if (req.url === "/api/health" || req.url === "/") return;
+    if (req.url === "/api/health" || !req.url.startsWith("/api")) return;
     if (req.headers["x-auth-token"] !== cfg.adminToken) {
       await reply.code(401).send({ error: "unauthorized" });
     }
   });
 
-  app.get("/", async () => ({
+  app.get("/api/meta", async () => ({
     name: "StockExchange",
     version: pkg.version,
     endpoints: ["/api/health", "/api/status", "/api/candles", "/api/withdraw/latest", "/api/season", "/api/effective"],

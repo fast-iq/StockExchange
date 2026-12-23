@@ -1,4 +1,7 @@
 import Fastify from "fastify";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import fastifyStatic from "@fastify/static";
 import { loadConfig } from "./config.js";
 import { openDb } from "./store/db.js";
 import { registerApi } from "./api.js";
@@ -8,7 +11,23 @@ const cfg = loadConfig();
 const db = openDb(cfg.dbPath);
 
 const app = Fastify({ logger: { transport: undefined, level: "info" } });
+const webDist = resolve(process.env.WEB_DIST ?? "../web/dist");
+if (existsSync(resolve(webDist, "index.html"))) {
+  await app.register(fastifyStatic, { root: webDist });
+  app.log.info(`serving web from ${webDist}`);
+}
 registerApi(app, db, cfg);
+// SPA fallback: any non-API GET renders the app shell.
+app.setNotFoundHandler(async (req, reply) => {
+  if (!req.url.startsWith("/api") && req.method === "GET") {
+    try {
+      return await reply.sendFile("index.html");
+    } catch {
+      return reply.code(404).send({ error: "not found" });
+    }
+  }
+  return reply.code(404).send({ error: "not found" });
+});
 
 const jobs = startJobs(db, cfg, (m) => app.log.info(m));
 

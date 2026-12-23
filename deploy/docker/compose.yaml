@@ -2,7 +2,7 @@ name: stockexchange
 
 services:
   server:
-    image: ghcr.io/fast-iq/stockexchange-server:${IMAGE_TAG:-latest}
+    image: ghcr.io/fast-iq/stockexchange:${IMAGE_TAG:-latest}
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile
