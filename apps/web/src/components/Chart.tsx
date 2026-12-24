@@ -8,6 +8,7 @@ import {
   LineSeries,
   LineStyle,
   type IChartApi,
+  type ISeriesApi,
   type MouseEventParams,
   type UTCTimestamp,
 } from "lightweight-charts";
@@ -76,6 +77,9 @@ export function CandleChart({ rows }: { rows: Candle[] }) {
   const host = useRef<HTMLDivElement | null>(null);
   const el = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
+  // Series are created once per chart instance; poll updates only setData
+  // into them — re-adding series on every refresh stacked price-scale tags.
+  const seriesRef = useRef<{ cs: ISeriesApi<"Candlestick">; vol: ISeriesApi<"Histogram"> } | null>(null);
   const intraday = rows.length > 0 && rows[0]!.ts > Date.now() - 3 * 86_400_000;
 
   useEffect(() => {
@@ -89,17 +93,23 @@ export function CandleChart({ rows }: { rows: Candle[] }) {
     return () => {
       chart.remove();
       chartRef.current = null;
+      seriesRef.current = null;
     };
   }, [intraday]);
 
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart || rows.length === 0) return;
-    const cs = chart.addSeries(CandlestickSeries, {
-      upColor: "#34d399", downColor: "#f87171", borderUpColor: "#34d399", borderDownColor: "#f87171", wickUpColor: "#34d399", wickDownColor: "#f87171",
-    });
+    if (!seriesRef.current) {
+      const cs = chart.addSeries(CandlestickSeries, {
+        upColor: "#34d399", downColor: "#f87171", borderUpColor: "#34d399", borderDownColor: "#f87171", wickUpColor: "#34d399", wickDownColor: "#f87171",
+      });
+      const vol = chart.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "vol" });
+      chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+      seriesRef.current = { cs, vol };
+    }
+    const { cs, vol } = seriesRef.current;
     cs.setData(rows.map((r) => ({ time: Math.floor(r.ts / 1000) as UTCTimestamp, open: r.open, high: r.high, low: r.low, close: r.close })));
-    const vol = chart.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "vol" });
     vol.setData(
       rows.map((r) => ({
         time: Math.floor(r.ts / 1000) as UTCTimestamp,
@@ -107,7 +117,6 @@ export function CandleChart({ rows }: { rows: Candle[] }) {
         color: r.close >= r.open ? "rgba(52,211,153,.25)" : "rgba(248,113,113,.25)",
       })),
     );
-    chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     chart.timeScale().fitContent();
 
     const byTime = new Map(rows.map((r) => [Math.floor(r.ts / 1000), r]));
@@ -135,6 +144,7 @@ export function SeasonChart({ series }: { series: Array<{ day: string; score: nu
   const host = useRef<HTMLDivElement | null>(null);
   const el = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
+  const areaRef = useRef<ISeriesApi<"Area"> | null>(null);
 
   useEffect(() => {
     if (!el.current) return;
@@ -143,22 +153,26 @@ export function SeasonChart({ series }: { series: Array<{ day: string; score: nu
     return () => {
       chart.remove();
       chartRef.current = null;
+      areaRef.current = null;
     };
   }, []);
 
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart || series.length === 0) return;
-    const s = chart.addSeries(AreaSeries, {
-      lineColor: "#818cf8", topColor: "rgba(129,140,248,.45)", bottomColor: "rgba(129,140,248,.05)", lineWidth: 2,
-      priceLineVisible: false,
-    });
-    s.setData(series.map((p) => ({ time: Math.floor(Date.parse(p.day + "T00:00:00Z") / 1000) as UTCTimestamp, value: p.score })));
-    for (const [price, color] of [[25, "#f87171"], [75, "#34d399"]] as const) {
-      s.createPriceLine({ price: price, color, lineStyle: LineStyle.Dashed, lineWidth: 1, axisLabelVisible: true, title: price === 25 ? "BTC-сезон" : "Альтсезон" });
+    if (!areaRef.current) {
+      const s = chart.addSeries(AreaSeries, {
+        lineColor: "#818cf8", topColor: "rgba(129,140,248,.45)", bottomColor: "rgba(129,140,248,.05)", lineWidth: 2,
+        priceLineVisible: false,
+      });
+      for (const [price, color] of [[25, "#f87171"], [75, "#34d399"]] as const) {
+        s.createPriceLine({ price: price, color, lineStyle: LineStyle.Dashed, lineWidth: 1, axisLabelVisible: true, title: price === 25 ? "BTC-сезон" : "Альтсезон" });
+      }
+      chart.priceScale("right").applyOptions({ autoScale: false });
+      s.priceScale().applyOptions({ autoScale: false });
+      areaRef.current = s;
     }
-    chart.priceScale("right").applyOptions({ autoScale: false });
-    s.priceScale().applyOptions({ autoScale: false });
+    areaRef.current.setData(series.map((p) => ({ time: Math.floor(Date.parse(p.day + "T00:00:00Z") / 1000) as UTCTimestamp, value: p.score })));
     chart.timeScale().fitContent();
 
     const byTime = new Map(series.map((p) => [Math.floor(Date.parse(p.day + "T00:00:00Z") / 1000), p.score]));
@@ -201,6 +215,7 @@ export function LineChart({ series, intraday, heightClass = "h-[46vh] min-h-[300
   const host = useRef<HTMLDivElement | null>(null);
   const el = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
+  const linesRef = useRef<ISeriesApi<"Line">[]>([]);
 
   useEffect(() => {
     if (!el.current) return;
@@ -213,17 +228,22 @@ export function LineChart({ series, intraday, heightClass = "h-[46vh] min-h-[300
     return () => {
       chart.remove();
       chartRef.current = null;
+      linesRef.current = [];
     };
   }, [intraday]);
 
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart || series.length === 0) return;
-    for (const s of series) {
-      if (s.data.length === 0) continue;
-      const line = chart.addSeries(LineSeries, { color: s.color, lineWidth: 2, priceLineVisible: false, lastValueVisible: true });
-      line.setData(s.data.map((p) => ({ time: Math.floor(p.ts / 1000) as UTCTimestamp, value: p.rate })));
+    if (linesRef.current.length !== series.length) {
+      for (const s of linesRef.current) chart.removeSeries(s);
+      linesRef.current = series.map((s) =>
+        chart.addSeries(LineSeries, { color: s.color, lineWidth: 2, priceLineVisible: false, lastValueVisible: true }),
+      );
     }
+    series.forEach((s, i) => {
+      linesRef.current[i]!.setData(s.data.map((p) => ({ time: Math.floor(p.ts / 1000) as UTCTimestamp, value: p.rate })));
+    });
     chart.timeScale().fitContent();
     return bindTooltip(chart, host.current!, (sec) => {
       const tsMs = sec * 1000;
