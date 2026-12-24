@@ -53,7 +53,7 @@ export function buildRecommendation(db: DatabaseSync): Recommendation {
   let bootDays = 0;
   const rub = hist.usdtRub.at(-1)?.rate ?? null;
   if (rub !== null && dailyCloses(sparkReal).length < 11) {
-    const c1d = getCandles(db, OKX_SYMBOL, "1D", Date.now() - 60 * DAY, Date.now());
+    const c1d = getCandles(db, OKX_SYMBOL, "1D", Date.now() - 33 * DAY, Date.now());
     const booted = bootstrapSpark(sparkReal, c1d, rub);
     if (booted !== sparkReal) {
       const firstReal = sparkReal.length ? sparkReal[0]!.ts : Date.now();
@@ -61,6 +61,10 @@ export function buildRecommendation(db: DatabaseSync): Recommendation {
       spark = booted;
     }
   }
+  // Окно метрик строго 30 дней (percentile30/best30 называются ими же):
+  // bootstrap выше мог добавить до ~33 дней — обрезаем хвост за 30-м днём.
+  const lastTs = spark.at(-1)?.ts ?? 0;
+  spark = spark.filter((p) => p.ts >= lastTs - 30 * DAY);
 
   const effective = effectiveSnapshot(db);
   const current = effective.best?.rate ?? effective.zecUsdt ?? 0;

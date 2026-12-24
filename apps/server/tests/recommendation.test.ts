@@ -38,7 +38,9 @@ describe("buildRecommendation with bootstrap", () => {
     expect(rec.decision.percentile30).toBe(100); // пик = максимум bootstrap-ряда
     expect(rec.decision.verdict).toBe("sell_now"); // z-всплеск + вершина + перегретая неделя
     expect(rec.decision.reasons.some((r) => r.includes("приближённые"))).toBe(true);
-    expect(rec.spark.length).toBe(39);
+    expect(rec.spark.length).toBeLessThanOrEqual(31); // метричное окно — строго 30 дней (31 грань)
+    const last = rec.spark.at(-1)!.ts;
+    expect(rec.decision.best30Ts!).toBeGreaterThanOrEqual(last - 31 * DAY);
   });
 
   it("after the retracement the verdict cools down but is not blind", () => {
