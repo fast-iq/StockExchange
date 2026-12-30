@@ -73,6 +73,21 @@ export interface Decision {
   best30Ts: number | null;
   vsBest30: number | null;
   score: number;
+  regime: "up" | "down" | "flat" | null;
   reasons: string[];
 }
 export interface RecommendationResp { decision: Decision; effective: EffectiveResp; spark: RatePoint[] }
+export interface VerdictRow {
+  ts: number;
+  verdict: "sell_now" | "sell_plan" | "hold" | "not_sell";
+  score: number | null;
+  regime: string | null;
+  percentile30: number | null;
+  best30: number | null;
+  vsBest30: number | null;
+  rate: number | null;
+  reasons: string[];
+}
+export interface VerdictsResp { rows: VerdictRow[] }
+export interface VerdictEval { ts: number; verdict: string; rate: number | null; outcomePct: number | null; correct: boolean | null }
+export interface VerdictReportResp { rows: VerdictEval[]; summary: Array<{ verdict: string; evaluated: number; correct: number; avgOutcomePct: number | null }> }

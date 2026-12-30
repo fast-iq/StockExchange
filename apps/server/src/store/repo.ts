@@ -119,3 +119,41 @@ export function getStatuses(db: DatabaseSync): Array<{ name: string; last_ok_ts:
     last_error: string | null;
   }>;
 }
+
+export interface VerdictRow {
+  ts: number;
+  verdict: string;
+  score: number | null;
+  regime: string | null;
+  percentile30: number | null;
+  best30: number | null;
+  vsBest30: number | null;
+  rate: number | null;
+  reasons: string;
+}
+
+/** Last journal row for dedupe (append only when verdict/score moved or heartbeat elapsed). */
+export function getLastVerdict(db: DatabaseSync): VerdictRow | null {
+  return (db.prepare(`SELECT * FROM verdicts ORDER BY ts DESC LIMIT 1`).all() as unknown as VerdictRow[])[0] ?? null;
+}
+
+export function insertVerdict(db: DatabaseSync, v: VerdictRow): void {
+  db.prepare(
+    `INSERT INTO verdicts (ts, verdict, score, regime, percentile30, best30, vsBest30, rate, reasons)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (ts) DO NOTHING`,
+  ).run(v.ts, v.verdict, v.score, v.regime, v.percentile30, v.best30, v.vsBest30, v.rate, v.reasons);
+}
+
+export function getVerdicts(db: DatabaseSync, fromTs: number): VerdictRow[] {
+  return db.prepare(`SELECT * FROM verdicts WHERE ts >= ? ORDER BY ts ASC`).all(fromTs) as unknown as VerdictRow[];
+}
+
+export function upsertRateDaily(db: DatabaseSync, day: string, rate: number): void {
+  db.prepare(`INSERT INTO rate_daily (day, rate) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET rate = excluded.rate`).run(day, rate);
+}
+
+/** Daily closes for outcome evaluation (day range inclusive). */
+export function getRateDaily(db: DatabaseSync, fromDay: string, toDay: string): Array<{ day: string; rate: number }> {
+  return db.prepare(`SELECT day, rate FROM rate_daily WHERE day >= ? AND day <= ? ORDER BY day ASC`).all(fromDay, toDay) as unknown as Array<{ day: string; rate: number }>;
+}

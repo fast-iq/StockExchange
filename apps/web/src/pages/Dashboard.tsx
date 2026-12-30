@@ -1,5 +1,5 @@
 import { usePoll } from "../hooks.js";
-import type { RecommendationResp, StatusResp } from "../api.js";
+import type { RecommendationResp, StatusResp, VerdictReportResp, VerdictsResp } from "../api.js";
 import { fmtRub, fmtUsd, fmtTime, fmtPct } from "../fmt.js";
 import { LineChart } from "../components/Chart.js";
 
@@ -29,6 +29,8 @@ function Chg({ label, v }: { label: string; v: number | null }) {
 export default function Dashboard() {
   const rec = usePoll<RecommendationResp>("/api/recommendation", 30_000);
   const status = usePoll<StatusResp>("/api/status", 60_000);
+  const journal = usePoll<VerdictsResp>("/api/verdicts?days=14", 120_000);
+  const report = usePoll<VerdictReportResp>("/api/verdicts/report?days=60", 300_000);
 
   if (rec.error?.includes("401")) return <Card>Нужен токен — укажите его в «Настройках».</Card>;
 
@@ -130,6 +132,42 @@ export default function Dashboard() {
           ))}
         </div>
         <div className="mt-3 text-xs text-zinc-600">обновлено {fmtTime(eff?.ts)}</div>
+      </Card>
+
+      {/* verdict journal + self-assessment */}
+      <Card title="Лента вердиктов · 14 дней" className="md:col-span-2">
+        {(journal.data?.rows.length ?? 0) === 0 ? (
+          <div className="py-6 text-center text-sm text-zinc-500">Журнал начнётся с ближайшего цикла опроса.</div>
+        ) : (
+          <div className="max-h-64 overflow-y-auto text-sm">
+            {[...(journal.data?.rows ?? [])].reverse().map((r) => (
+              <div key={r.ts} className="flex items-baseline gap-3 border-t border-zinc-800/60 py-1.5 first:border-t-0">
+                <span className="w-24 shrink-0 text-xs text-zinc-500">{fmtTime(r.ts)}</span>
+                <span className="w-4">{VERDICT[r.verdict].dot}</span>
+                <span className={`w-20 shrink-0 text-xs ${VERDICT[r.verdict].color.split(" ").pop()}`}>{r.verdict}</span>
+                <span className="num w-10 shrink-0 text-xs text-zinc-400">{r.score ?? "—"}</span>
+                <span className="num w-24 shrink-0 text-zinc-300">{fmtRub(r.rate)}</span>
+                <span className="hidden truncate text-xs text-zinc-500 sm:block">{r.reasons[0] ?? ""}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card title="Самооценка · 60 дней">
+        {report.data && report.data.summary.some((s) => s.evaluated > 0) ? (
+          <div className="space-y-1.5 text-sm">
+            {report.data!.summary.filter((s) => s.evaluated > 0).map((s) => (
+              <div key={s.verdict} className="flex items-baseline justify-between border-t border-zinc-800/60 pt-1.5 first:border-t-0 first:pt-0">
+                <span>{VERDICT[s.verdict as keyof typeof VERDICT]?.dot} {s.verdict}</span>
+                <span className="num text-zinc-300">{s.correct}/{s.evaluated} · сред. исход {s.avgOutcomePct == null ? "—" : `${s.avgOutcomePct > 0 ? "+" : ""}${s.avgOutcomePct}%`}</span>
+              </div>
+            ))}
+            <div className="pt-1 text-xs text-zinc-600">«продающие» правы, когда через 7 дней курс ниже; hold не оценивается</div>
+          </div>
+        ) : (
+          <div className="py-6 text-center text-sm text-zinc-500">Оценок пока нет — нужны вердикты старше 7 дней с накопленным рядом.</div>
+        )}
       </Card>
 
       <Card title="Коллекторы" className="md:col-span-3">

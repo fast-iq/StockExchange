@@ -45,6 +45,23 @@ CREATE TABLE IF NOT EXISTS settings (
   value TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS verdicts (
+  ts INTEGER PRIMARY KEY,
+  verdict TEXT NOT NULL,
+  score REAL,
+  regime TEXT,
+  percentile30 INTEGER,
+  best30 REAL,
+  vsBest30 REAL,
+  rate REAL,
+  reasons TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS rate_daily (
+  day TEXT PRIMARY KEY,
+  rate REAL NOT NULL
+);
 `;
 
 export function openDb(path: string): DatabaseSync {

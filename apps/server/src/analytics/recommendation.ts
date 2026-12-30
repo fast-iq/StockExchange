@@ -4,6 +4,7 @@ import { getCandles, getLatestBcPage, getLatestClose, getSeason, getSetting, set
 import { computeEffective, type EffectiveSnapshot } from "./effective.js";
 import { buildRateHistory, mergeBest, type RatePoint } from "./history.js";
 import { dailyCloses, decide, type Decision, type DecisionInput, type Verdict } from "./decision.js";
+import { recordDailyRate, recordVerdict } from "./journal.js";
 import type { BcPage } from "../collectors/bestchange.js";
 
 export interface Recommendation {
@@ -81,5 +82,11 @@ export function buildRecommendation(db: DatabaseSync): Recommendation {
   const decision = decide(input);
   if (bootDays > 0) decision.reasons.push(`Первые ~${bootDays} дн. ряда — приближённые точки (свечи OKX × текущий USDT→₽): погрешность на дрейф курса рубля.`);
   if (decision.verdict !== prev) setSetting(db, PREV_KEY, decision.verdict);
+  try {
+    recordVerdict(db, { decision, effective, spark });
+    recordDailyRate(db, { decision, effective, spark });
+  } catch {
+    /* журнал не должен ронять рекомендацию */
+  }
   return { decision, effective, spark };
 }

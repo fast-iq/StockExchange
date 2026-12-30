@@ -1,11 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import type { DatabaseSync } from "node:sqlite";
 import type { Config } from "./config.js";
-import { getCandles, getLatestBcPage, getSeason, getSetting, getStatuses, setSetting } from "./store/repo.js";
+import { getCandles, getLatestBcPage, getSeason, getSetting, getStatuses, getVerdicts, setSetting } from "./store/repo.js";
 import { OKX_SYMBOL, OKX_TFS, type OkxTf } from "./collectors/okx.js";
 import { BC_PAGES, type BcPage } from "./collectors/bestchange.js";
 import { buildRateHistory } from "./analytics/history.js";
 import { buildRecommendation, effectiveSnapshot } from "./analytics/recommendation.js";
+import { evaluateVerdicts } from "./analytics/journal.js";
 import { alertsEnabled, resolveTelegram } from "./alerts.js";
 import { watchdogEnabled } from "./analytics/watchdog.js";
 import { tgSendMessage } from "./telegram.js";
@@ -28,7 +29,8 @@ export function registerApi(app: FastifyInstance, db: DatabaseSync, cfg: Config)
     version: pkg.version,
     endpoints: [
       "/api/health", "/api/status", "/api/candles", "/api/withdraw/latest", "/api/season",
-      "/api/effective", "/api/rates/history", "/api/recommendation", "/api/settings", "/api/settings/telegram-test",
+      "/api/effective", "/api/rates/history", "/api/recommendation", "/api/verdicts", "/api/verdicts/report",
+      "/api/settings", "/api/settings/telegram-test",
     ],
   }));
 
@@ -67,6 +69,26 @@ export function registerApi(app: FastifyInstance, db: DatabaseSync, cfg: Config)
   });
 
   app.get("/api/recommendation", async () => buildRecommendation(db));
+
+  app.get("/api/verdicts", async (req) => {
+    const days = Math.min(Math.max(Number((req.query as { days?: string }).days ?? 30) || 30, 1), 730);
+    const rows = getVerdicts(db, Date.now() - days * DAY).map((v) => ({
+      ...v,
+      reasons: (() => {
+        try {
+          return JSON.parse(v.reasons) as string[];
+        } catch {
+          return [] as string[];
+        }
+      })(),
+    }));
+    return { rows };
+  });
+
+  app.get("/api/verdicts/report", async (req) => {
+    const days = Math.min(Math.max(Number((req.query as { days?: string }).days ?? 90) || 90, 7), 730);
+    return evaluateVerdicts(db, days);
+  });
 
   // ---- settings (Telegram bot config stored in DB; env as fallback) ----
 
