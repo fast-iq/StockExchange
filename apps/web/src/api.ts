@@ -64,6 +64,19 @@ export interface SettingsResp {
   telegram: { botTokenSet: boolean; botTokenMask: string | null; fromEnv?: boolean; chatId: string };
   alerts?: { enabled: boolean };
   watchdog?: { enabled: boolean };
+  position?: { amount: number | null; buyRate: number | null; tpPct: number | null };
+  limit?: { sellAbove: number | null };
+}
+export interface PositionResp {
+  amount: number | null;
+  buyRate: number | null;
+  tpPct: number | null;
+  currentRate: number | null;
+  valueRub: number | null;
+  costRub: number | null;
+  pnlRub: number | null;
+  pnlPct: number | null;
+  targetPrice: number | null;
 }
 export interface Decision {
   verdict: "sell_now" | "sell_plan" | "hold" | "not_sell";

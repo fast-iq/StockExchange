@@ -30,7 +30,7 @@ export function registerApi(app: FastifyInstance, db: DatabaseSync, cfg: Config)
     endpoints: [
       "/api/health", "/api/status", "/api/candles", "/api/withdraw/latest", "/api/season",
       "/api/effective", "/api/rates/history", "/api/recommendation", "/api/verdicts", "/api/verdicts/report",
-      "/api/settings", "/api/settings/telegram-test",
+      "/api/position", "/api/settings", "/api/settings/telegram-test",
     ],
   }));
 
@@ -92,6 +92,13 @@ export function registerApi(app: FastifyInstance, db: DatabaseSync, cfg: Config)
 
   // ---- settings (Telegram bot config stored in DB; env as fallback) ----
 
+  function numSetting(key: string): number | null {
+    const raw = getSetting(db, key);
+    if (raw === null || raw.trim() === "") return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  }
+
   function settingsPayload() {
     const tg = resolveTelegram(db);
     const mask = tg.botToken ? `${tg.botToken.slice(0, 4)}••••${tg.botToken.slice(-4)}` : null;
@@ -99,8 +106,26 @@ export function registerApi(app: FastifyInstance, db: DatabaseSync, cfg: Config)
       telegram: { botTokenSet: tg.botToken !== "", botTokenMask: mask, fromEnv: !tg.fromDb && tg.botToken !== "", chatId: tg.chatId },
       alerts: { enabled: alertsEnabled(db) },
       watchdog: { enabled: watchdogEnabled(db) },
+      position: { amount: numSetting("position.amount"), buyRate: numSetting("position.buyRate"), tpPct: numSetting("position.tpPct") },
+      limit: { sellAbove: numSetting("limit.sellAbove") },
     };
   }
+
+  function positionPayload() {
+    const amount = numSetting("position.amount");
+    const buyRate = numSetting("position.buyRate");
+    const tpPct = numSetting("position.tpPct");
+    const eff = effectiveSnapshot(db);
+    const currentRate = eff.best?.rate ?? null;
+    const valueRub = amount !== null && currentRate !== null ? amount * currentRate : null;
+    const costRub = amount !== null && buyRate !== null ? amount * buyRate : null;
+    const pnlRub = valueRub !== null && costRub !== null ? valueRub - costRub : null;
+    const pnlPct = currentRate !== null && buyRate !== null && buyRate > 0 ? ((currentRate - buyRate) / buyRate) * 100 : null;
+    const targetPrice = buyRate !== null && tpPct !== null ? buyRate * (1 + tpPct / 100) : null;
+    return { amount, buyRate, tpPct, currentRate, valueRub, costRub, pnlRub, pnlPct, targetPrice };
+  }
+
+  app.get("/api/position", async () => positionPayload());
 
   app.get("/api/settings", async () => settingsPayload());
 
@@ -109,12 +134,26 @@ export function registerApi(app: FastifyInstance, db: DatabaseSync, cfg: Config)
       telegram?: { botToken?: string; chatId?: string };
       alerts?: { enabled?: boolean };
       watchdog?: { enabled?: boolean };
+      position?: { amount?: number | null; buyRate?: number | null; tpPct?: number | null };
+      limit?: { sellAbove?: number | null };
     } | null;
     const tg = body?.telegram ?? {};
     if (typeof tg.botToken === "string" && tg.botToken.trim() !== "") setSetting(db, "tg_bot_token", tg.botToken.trim());
     if (typeof tg.chatId === "string") setSetting(db, "tg_chat_id", tg.chatId.trim());
     if (typeof body?.alerts?.enabled === "boolean") setSetting(db, "alerts_enabled", body.alerts.enabled ? "1" : "0");
     if (typeof body?.watchdog?.enabled === "boolean") setSetting(db, "watchdog.enabled", body.watchdog.enabled ? "1" : "0");
+    const putNum = (key: string, v: number | null | undefined) => {
+      if (v === undefined) return;
+      setSetting(db, key, v === null || !Number.isFinite(v) ? "" : String(v));
+    };
+    putNum("position.amount", body?.position?.amount);
+    putNum("position.buyRate", body?.position?.buyRate);
+    putNum("position.tpPct", body?.position?.tpPct);
+    const sellAbove = body?.limit?.sellAbove;
+    if (sellAbove !== undefined) {
+      putNum("limit.sellAbove", sellAbove);
+      setSetting(db, "limit.state", ""); // re-arm при смене лимита
+    }
     return { ok: true, ...settingsPayload() };
   });
 

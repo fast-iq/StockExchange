@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { runAlertCycle } from "../src/alerts.js";
+import { runAlertCycle, runTargetAlerts } from "../src/alerts.js";
 import { runWatchdog } from "../src/analytics/watchdog.js";
 import { openDb } from "../src/store/db.js";
 import { insertBcSnapshot, getSetting, setCollectorStatus, setSetting, upsertCandles, upsertSeason } from "../src/store/repo.js";
@@ -135,5 +135,37 @@ describe("runWatchdog (IO)", () => {
     setSetting(db, "watchdog.state", "");
     const events = await runWatchdog(db, POLL, () => {}); // must not throw without fetch mock
     expect(events.map((e) => e.name)).toContain("okx-1m");
+  });
+});
+
+describe("target alerts (limit / take-profit)", () => {
+  const tg = { botToken: "BOT:TOKEN", chatId: "7" };
+  const log = () => {};
+
+  it("limit fires once and re-arms after a 2% pullback", async () => {
+    const sent = { texts: [] as string[] };
+    okTg(sent);
+    setSetting(db, "limit.sellAbove", "73000");
+    await runTargetAlerts(db, tg, 73000, log);
+    expect(sent.texts.length).toBe(1);
+    expect(sent.texts[0]).toContain("цель достигнута");
+    await runTargetAlerts(db, tg, 73200, log); // выше — но уже стреляли
+    await runTargetAlerts(db, tg, 71700, log); // откат меньше 2% — без перезарядки
+    expect(sent.texts.length).toBe(1);
+    await runTargetAlerts(db, tg, 71000, log); // ниже 73000×0.98 — взводим
+    await runTargetAlerts(db, tg, 73000, log);
+    expect(sent.texts.length).toBe(2);
+  });
+
+  it("take-profit fires at buy rate + tp%", async () => {
+    const sent = { texts: [] as string[] };
+    okTg(sent);
+    setSetting(db, "position.buyRate", "60000");
+    setSetting(db, "position.tpPct", "20");
+    await runTargetAlerts(db, tg, 71000, log); // цель 72000
+    expect(sent.texts.length).toBe(0);
+    await runTargetAlerts(db, tg, 73000, log); // +21.7% ≥ 20%
+    expect(sent.texts.length).toBe(1);
+    expect(sent.texts[0]).toContain("прибыль ≥ 20%");
   });
 });

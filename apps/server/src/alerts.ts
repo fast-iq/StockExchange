@@ -39,6 +39,52 @@ export function alertsEnabled(db: DatabaseSync): boolean {
   return getSetting(db, "alerts_enabled") !== "0";
 }
 
+function num(v: string | null): number | null {
+  if (v === null || v.trim() === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/**
+ * Кросс-целей: стреляем один раз при достижении, взводим обратно после
+ * отката (гистерезис 2% для лимита, 1% для цели по прибыли). Чистая —
+ * для тестов; отправка в runTargetAlerts.
+ */
+export function crossState(fired: boolean, rate: number, target: number, rearmRatio: number): { fire: boolean; fired: boolean } {
+  if (!fired && rate >= target) return { fire: true, fired: true };
+  if (fired && rate <= target * rearmRatio) return { fire: false, fired: false };
+  return { fire: false, fired };
+}
+
+export async function runTargetAlerts(
+  db: DatabaseSync,
+  tg: { botToken: string; chatId: string },
+  rate: number,
+  log: (msg: string) => void,
+): Promise<void> {
+  const lim = num(getSetting(db, "limit.sellAbove"));
+  if (lim !== null) {
+    const st = crossState(getSetting(db, "limit.state") === "fired", rate, lim, 0.98);
+    if (st.fire) {
+      await tgSendMessage(tg.botToken, tg.chatId, `🎯 StockExchange: цель достигнута — вывод ${nf.format(lim)} ₽/ZEC (сейчас ${nf.format(rate)} ₽). Помни про резерв маршрута: выход объёма частями.`);
+      log(`[alerts] limit fired at ${rate}`);
+    }
+    setSetting(db, "limit.state", st.fired ? "fired" : "");
+  }
+  const buy = num(getSetting(db, "position.buyRate"));
+  const tp = num(getSetting(db, "position.tpPct"));
+  if (buy !== null && tp !== null) {
+    const target = buy * (1 + tp / 100);
+    const st = crossState(getSetting(db, "position.tp_state") === "fired", rate, target, 0.99);
+    if (st.fire) {
+      const pct = ((rate - buy) / buy) * 100;
+      await tgSendMessage(tg.botToken, tg.chatId, `💰 StockExchange: прибыль ≥ ${tp}% достигнута — сейчас +${pct.toFixed(1)}% (${nf.format(rate)} ₽/ZEC).`);
+      log(`[alerts] take-profit fired at ${rate}`);
+    }
+    setSetting(db, "position.tp_state", st.fired ? "fired" : "");
+  }
+}
+
 /** One alert cycle: compute recommendation, notify on verdict change. Returns true when a message was sent. */
 export async function runAlertCycle(db: DatabaseSync, log: (msg: string) => void): Promise<boolean> {
   if (!alertsEnabled(db)) return false;
@@ -46,6 +92,8 @@ export async function runAlertCycle(db: DatabaseSync, log: (msg: string) => void
   if (!tg.botToken || !tg.chatId) return false;
 
   const rec = buildRecommendation(db);
+  const rate = rec.effective.best?.rate ?? null;
+  if (rate !== null) await runTargetAlerts(db, tg, rate, log);
   const now = Date.now();
   const last = readState(db);
   if (!shouldAlert(last, rec.decision.verdict, now)) return false;

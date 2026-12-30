@@ -1,6 +1,6 @@
 # Техническое задание — StockExchange
 
-Версия документа: 1.3 (24.12.2026, актуализирован под v0.14.0: bootstrap RUB-ряда из свечей OKX на первые ~10 дней). Документ описывает целевое и фактическое состояние системы; расхождения с кодом — ошибка документа, подлежит исправлению вместе с кодом.
+Версия документа: 1.4 (30.12.2026, актуализирован под v0.15.0–0.17.0: журнал вердиктов и самооценка; второй источник цены Gate.io и резерв маршрута в решении; позиция, PnL и целевые алерты). Документ описывает целевое и фактическое состояние системы; расхождения с кодом — ошибка документа, подлежит исправлению вместе с кодом.
 
 ---
 
@@ -65,6 +65,7 @@ node:sqlite (WAL)                            │
 | BestChange `zcash-to-visa-mastercard-rub.html` | строки «ZEC → рублёвая карта» | GET, парсинг HTML (cp1251, `bcNum` c NBSP/разделителями), click-through url | 10 мин |
 | BestChange `usdt-to-...-card` / `...-sbp` | USDT-TRC20 → карта / СБП | GET, парсинг | 10 мин |
 | Индекс альтсезона (api.blockchaincenter.net `/coin/altcoinseason`) | daily score 0–100 | GET | 6 ч |
+| Gate.io public REST `/api/v4/spot/candlesticks` (`ZEC_USDT`) | второй источник свечей ZEC-USDT 1m/5m/1H/4H/1D (медиана с OKX) | HTTP GET | 1m — 60 c; остальные — 10 мин |
 
 Требования к надёжности парсеров: устойчивость к пропуску строк/мусора, к кодировке cp1251, к поведению BestChange (429 — «rate-limited (429)» как именованная ошибка коллектора, без падения планировщика). Тесты-парсеры работают на живых HTML-фикстурах (`tests/fixtures/`).
 
@@ -76,7 +77,9 @@ node:sqlite (WAL)                            │
 | `bc_rates(page, changer, ts, rate, from_min, from_max, reserve, reviews, has_claim, url)` | (page, changer, ts) | снимок строк BestChange; `url` — click-through |
 | `season(day, score)` | day | дневной индекс альтсезона |
 | `collector_status(name, last_ok_ts, last_error)` | name | heartbeat коллекторов (для watchdog) |
-| `settings(key, value, updated_at)` | key | настройки + служебное состояние (alert_last, watchdog.state) |
+| `settings(key, value, updated_at)` | key | настройки + служебное состояние (alert_last, watchdog.state, decision_prev_verdict, limit/tp state, позиция) |
+| `verdicts(ts, verdict, score, regime, percentile30, best30, vsBest30, rate, reasons)` | ts | журнал вердиктов движка (append-only; запись при смене вердикта/балла + heartbeat 6 ч) |
+| `rate_daily(day, rate)` | day | дневное закрытие лучшего курса ZEC→RUB (база самооценки) |
 
 **Retention (авто, см. §7.6):** 1m — 45 сут, 5m — 180 сут, 1H — 400 сут, bc_rates — 400 сут; 1D/4H/season — бессрочно (малый объём). Ряд 1H держится на глубине backfill (400 дн) — старше нечего удалять, иначе ломается годовое окно графиков.
 
@@ -88,7 +91,8 @@ node:sqlite (WAL)                            │
 - FR: настройки polling — константы конфига: okx-1m 60 с; okx-1h1d, bestchange 600 с; season 21 600 с.
 
 ### 7.2 Сквозной эффективный курс
-- FR: `effective = max(ZEC→карта напрямую, ZEC→USDT(close OKX) × USDT→рубль best)` по всем трём страницам BestChange; отдаётся лучший маршрут с названием направления и ценой.
+- FR: `effective = max(ZEC→карта напрямую, ZEC→USDT(close медиана OKX+Gate.io) × USDT→рубль best)` по всем трём страницам BestChange; отдаётся лучший маршрут с названием направления и ценой.
+- FR (v0.16.0): ZEC-USDT берётся медианой последних закрытий OKX и Gate.io на самом мелком свежем ТФ — страховка от глитча единственного источника; при падении одного источника работает второй.
 - FR: история эффективного курса — best-of ряд по снимкам (страницы card/SBP мержатся `mergeBest`), с децимацией ≤ 2000 точек (keep max в чанке).
 
 ### 7.3 Decision-движок v2 (объяснимый, детерминированный)
@@ -108,6 +112,7 @@ Urgency `score` 0..4 из компонентов:
 | | z ≥ +1.5 (всплеск) | +0.6 |
 | Перегретая неделя | Δ7д ≥ +15 % и перцентиль ≥ 70 | +0.5 |
 | Сезон | ≥ 75 (фаза силы — ликвидность для выхода) / ≤ 25 (страх — спреды плохие) | +0.3 / −0.3 |
+| Ликвидность лучшего маршрута (v0.16.0, резерв менялы в эквиваленте ZEC) | < 2 ZEC / < 10 ZEC | −1.0 / −0.4 |
 
 Вердикт по полосам urgency: `≥ 3.3` **sell_now**; `≥ 2.55` **sell_plan**
 (частями); `≥ 1.4` **hold**; иначе **not_sell** (выжидание отскока после
@@ -119,6 +124,7 @@ Urgency `score` 0..4 из компонентов:
 - FR: история < 20 точек или < 11 дневных закрытий → urgency = 2 (нейтральный hold), ложных «продавай» на пустой истории быть не должно.
 - FR (bootstrap, v0.14.0): пока реальных снимков BestChange накопилось < 11 дневных закрытий, ряд дополняется синтетическими ранними точками (дневная свеча OKX ZEC-USDT × текущий USDT→RUB); в причины добавляется пометка о приближённости. Решение не «слепнет» первые ~10 дней: всплеск вида пик+2σ ловится с первого дня жизни сервера.
 - FR: прошлый вердикт хранится в `settings.decision_prev_verdict` (для гистерезиса).
+- FR (журнал, v0.15.0): при смене вердикта или балла (и раз в 6 ч контрольно) в `verdicts` пишется запись с причинами; дневной курс — в `rate_daily`. Журнал не должен ронять рекомендацию (изолирован). Самооценка: через 7 дней после «продающего» вердикта решение право, если курс упал (для not_sell — симметрично); итог — hit-rate и средний исход по вердикту.
 - Обоснование v2 (replay на 40 реальных днях нисходящего рынка): v1 сидел в not_sell 54 % времени по «якорной» ловушке низкого перцентиля, пока цена продолжала падать; v2 переносит вес на трендовый режим.
 
 ### 7.4 Telegram-алерты
@@ -126,6 +132,7 @@ Urgency `score` 0..4 из компонентов:
 - FR: cooldown повторных алертов 30 мин; состояние — `settings.alert_last` (verdict, ts).
 - FR: отправка не сохраняет состояние при ошибке Telegram (ретраится следующей проверкой).
 - FR: отключается тумблером `alerts.enabled` в UI.
+- FR (целевые алерты, v0.17.0): «🎯 цель достигнута» при курсе вывода ≥ лимитки из настроек, «💰 прибыль ≥ N%» при достижении тейк-профита по цене закупки позиции; одиночный выстрел, перезарядка после отката (2% / 1%), смена лимитки взводит заново.
 
 ### 7.5 Watchdog
 - FR: пороги молчания: okx-1m 15 мин; okx-1h1d 2×poll+15 мин; bestchange 3×poll+20 мин; season +12 ч.
@@ -139,12 +146,12 @@ Urgency `score` 0..4 из компонентов:
 
 ### 7.7 API (Fastify)
 - Guard: заголовок `x-auth-token` == `ADMIN_TOKEN` на всех `/api/*`, кроме `health`/`meta`; пустой токен = guard выключен (dev).
-- Эндпоинты: `GET /api/meta`, `/api/health`, `/api/status`, `/api/candles?tf&days` (валидация tf, clamp days), `/api/withdraw/latest`, `/api/season?days`, `/api/effective`, `/api/rates/history?days`, `/api/recommendation`; `GET|POST /api/settings`, `POST /api/settings/telegram-test`.
+- Эндпоинты: `GET /api/meta`, `/api/health`, `/api/status`, `/api/candles?tf&days` (валидация tf, clamp days), `/api/withdraw/latest`, `/api/season?days`, `/api/effective`, `/api/rates/history?days`, `/api/recommendation`, `/api/verdicts?days`, `/api/verdicts/report?days`, `/api/position`; `GET|POST /api/settings`, `POST /api/settings/telegram-test`.
 - FR: `POST /api/settings` принимает botToken/chatId/тумблеры; **в ответах API токен не отдаётся никогда** — только маска (первые 4/последние 4) и флаг `botTokenSet`.
 - FR: секреты (ADMIN_TOKEN, bot token) — только env/БД, никогда в репозитории и в ответах.
 
 ### 7.8 Веб-панель (React SPA, ru)
-Страницы: **Dashboard** (вердикт-карточка с причинами, график эффективного курса, статусы коллекторов, сезон), **Charts** (ZEC-USDT по ТФ, USDT-RUB, ZEC-RUB; состояния «Сбор данных…»), **Withdraw** (калькулятор: количество × лучший курс → ₽; лимиты «от–до» ru-locale; ⚠ выход за лимит; click-through на обменник через BestChange), **Season**, **Settings** (токен сервера, Telegram (маска + test), тумблеры alerts/watchdog, QR-код APK).
+Страницы: **Dashboard** (вердикт-карточка с причинами, график эффективного курса, «Позиция · план выхода» (PnL, цель, транши по резерву), лента вердиктов и самооценка, резерв лучшего маршрута, статусы коллекторов, сезон), **Charts** (ZEC-USDT по ТФ, USDT-RUB, ZEC-RUB; состояния «Сбор данных…»), **Withdraw** (калькулятор: количество × лучший курс → ₽; лимиты «от–до» ru-locale; ⚠ выход за лимит; click-through на обменник через BestChange), **Season**, **Settings** (токен сервера, Telegram (маска + test), тумблеры alerts/watchdog, позиция и цели (объём, цена закупки, тейк-профит, лимитка), QR-код APK).
 - FR: адрес сервера на native-оболочке настраивается в Settings и хранится в localStorage (`sx-server-url`).
 
 ### 7.9 Android (Capacitor 9)

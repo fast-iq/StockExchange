@@ -5,6 +5,7 @@ import type { SettingsResp } from "../api.js";
 import { usePoll } from "../hooks.js";
 import type { StatusResp } from "../api.js";
 import { fmtTime } from "../fmt.js";
+import { PositionCard } from "./PositionCard.js";
 
 type TgState = { saving: boolean; msg: string | null; err: boolean };
 
@@ -160,6 +161,7 @@ export default function Settings() {
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <TelegramCard settings={settings.data} reload={settings.refetch} />
+      <PositionCard settings={settings.data} reload={settings.refetch} />
       <AppCard />
       <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
         <h2 className="mb-2 font-semibold">Токен доступа</h2>

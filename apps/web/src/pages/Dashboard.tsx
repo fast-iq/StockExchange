@@ -1,5 +1,5 @@
 import { usePoll } from "../hooks.js";
-import type { RecommendationResp, StatusResp, VerdictReportResp, VerdictsResp } from "../api.js";
+import type { PositionResp, RecommendationResp, StatusResp, VerdictReportResp, VerdictsResp } from "../api.js";
 import { fmtRub, fmtUsd, fmtTime, fmtPct } from "../fmt.js";
 import { LineChart } from "../components/Chart.js";
 
@@ -31,6 +31,7 @@ export default function Dashboard() {
   const status = usePoll<StatusResp>("/api/status", 60_000);
   const journal = usePoll<VerdictsResp>("/api/verdicts?days=14", 120_000);
   const report = usePoll<VerdictReportResp>("/api/verdicts/report?days=60", 300_000);
+  const position = usePoll<PositionResp>("/api/position", 60_000);
 
   if (rec.error?.includes("401")) return <Card>Нужен токен — укажите его в «Настройках».</Card>;
 
@@ -137,6 +138,43 @@ export default function Dashboard() {
             <> · резерв лучшего маршрута ~{eff.liquidity.reserveZec} ZEC</>
           )}
         </div>
+      </Card>
+
+      {/* position & exit plan */}
+      <Card title="Позиция · план выхода" className="md:col-span-3">
+        {position.data && position.data.amount !== null ? (
+          <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <div className="text-xs text-zinc-500">Объём · вложено</div>
+              <div className="num">{position.data.amount} ZEC · {fmtRub(position.data.costRub)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-zinc-500">Стоимость сейчас</div>
+              <div className="num">{fmtRub(position.data.valueRub)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-zinc-500">PnL</div>
+              <div className={`num ${position.data.pnlRub === null ? "" : position.data.pnlRub >= 0 ? "text-emerald-300" : "text-red-300"}`}>
+                {position.data.pnlRub === null ? "—" : `${position.data.pnlRub >= 0 ? "+" : ""}${fmtRub(position.data.pnlRub)} (${position.data.pnlPct?.toFixed(1)}%)`}
+              </div>
+            </div>
+            <div>
+              <div className="text-xs text-zinc-500">Цели</div>
+              <div className="text-xs text-zinc-300">
+                {position.data.targetPrice !== null ? <>тейк-профит {position.data.tpPct}% → цель {fmtRub(position.data.targetPrice)} (≈{fmtRub(position.data.amount * position.data.targetPrice)})</> : "тейк-профит не задан"}
+                {eff?.liquidity?.reserveZec != null && (
+                  <div className="mt-1 text-zinc-500">
+                    резерв маршрута ~{eff.liquidity.reserveZec} ZEC → {position.data.amount > eff.liquidity.reserveZec ? `выход в ${Math.ceil(position.data.amount / eff.liquidity.reserveZec)} транша` : "хватает на весь объём"}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="py-4 text-center text-sm text-zinc-500">
+            Укажите объём и цену закупки в «Настройках» — появится PnL, план выхода частями и целевые алерты.
+          </div>
+        )}
       </Card>
 
       {/* verdict journal + self-assessment */}
