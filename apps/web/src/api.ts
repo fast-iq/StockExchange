@@ -43,7 +43,7 @@ async function request<T>(path: string, method: "GET" | "POST", body?: unknown):
 export interface Candle { ts: number; open: number; high: number; low: number; close: number; volume: number }
 export interface CandlesResp { symbol?: string; tf: string; rows: Candle[]; error?: string }
 export interface EffectiveRoute { id: string; label: string; rate: number | null }
-export interface EffectiveResp { ts: number; zecUsdt: number | null; routes: EffectiveRoute[]; best: EffectiveRoute | null }
+export interface EffectiveResp { ts: number; zecUsdt: number | null; routes: EffectiveRoute[]; best: EffectiveRoute | null; liquidity: { reserveZec: number | null } | null }
 export interface BcRow { changer: string; slug: string; url: string; rate: number; fromMin: number | null; fromMax: number | null; reserve: number | null; reviews: number | null; hasClaim: number; ts: number }
 export interface BcPageData { ts: number | null; best: BcRow | null; rows: BcRow[] }
 export type WithdrawResp = Record<string, BcPageData>;

@@ -10,6 +10,8 @@ export interface EffectiveSnapshot {
   zecUsdt: number | null;
   routes: EffectiveRoute[];
   best: EffectiveRoute | null;
+  /** Exit liquidity behind `best` (reserve of the winning BC quote, ZEC-equivalent). */
+  liquidity: { reserveZec: number | null } | null;
 }
 
 /**
@@ -31,5 +33,5 @@ export function computeEffective(
   ];
   const withRate = routes.filter((r) => r.rate !== null) as EffectiveRoute[];
   const best = withRate.length ? withRate.reduce((a, b) => (a.rate! >= b.rate! ? a : b)) : null;
-  return { ts, zecUsdt, routes, best };
+  return { ts, zecUsdt, routes, best, liquidity: null };
 }

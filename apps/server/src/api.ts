@@ -105,7 +105,11 @@ export function registerApi(app: FastifyInstance, db: DatabaseSync, cfg: Config)
   app.get("/api/settings", async () => settingsPayload());
 
   app.post("/api/settings", async (req) => {
-    const body = req.body as { telegram?: { botToken?: string; chatId?: string }; alerts?: { enabled?: boolean }; watchdog?: { enabled?: boolean } } | null;
+    const body = req.body as {
+      telegram?: { botToken?: string; chatId?: string };
+      alerts?: { enabled?: boolean };
+      watchdog?: { enabled?: boolean };
+    } | null;
     const tg = body?.telegram ?? {};
     if (typeof tg.botToken === "string" && tg.botToken.trim() !== "") setSetting(db, "tg_bot_token", tg.botToken.trim());
     if (typeof tg.chatId === "string") setSetting(db, "tg_chat_id", tg.chatId.trim());

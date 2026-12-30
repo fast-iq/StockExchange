@@ -131,7 +131,12 @@ export default function Dashboard() {
             </div>
           ))}
         </div>
-        <div className="mt-3 text-xs text-zinc-600">обновлено {fmtTime(eff?.ts)}</div>
+        <div className="mt-3 text-xs text-zinc-600">
+          обновлено {fmtTime(eff?.ts)}
+          {eff?.liquidity?.reserveZec != null && (
+            <> · резерв лучшего маршрута ~{eff.liquidity.reserveZec} ZEC</>
+          )}
+        </div>
       </Card>
 
       {/* verdict journal + self-assessment */}

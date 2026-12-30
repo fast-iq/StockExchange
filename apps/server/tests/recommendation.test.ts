@@ -32,7 +32,7 @@ describe("buildRecommendation with bootstrap", () => {
     upsertCandles(db, "ZEC-USDT", "1D", candles);
     // Один свежий снимок USDT->RUB (множитель есть, истории снимков нет).
     insertBcSnapshot(db, "usdt-trc20-card", NOW - 60_000, [
-      { changer: "test", slug: "test", url: "/click.php?id=1", rate: 91.5, fromMin: null, fromMax: null, reserve: 1000, reviews: 10, hasClaim: false },
+      { changer: "test", slug: "test", url: "/click.php?id=1", rate: 91.5, fromMin: null, fromMax: null, reserve: 100000, reviews: 10, hasClaim: false },
     ]);
     const rec = buildRecommendation(db);
     expect(rec.decision.percentile30).toBe(100); // пик = максимум bootstrap-ряда
@@ -51,7 +51,7 @@ describe("buildRecommendation with bootstrap", () => {
     });
     upsertCandles(db, "ZEC-USDT", "1D", candles);
     insertBcSnapshot(db, "usdt-trc20-card", NOW - 60_000, [
-      { changer: "test", slug: "test", url: "/click.php?id=1", rate: 91.5, fromMin: null, fromMax: null, reserve: 1000, reviews: 10, hasClaim: false },
+      { changer: "test", slug: "test", url: "/click.php?id=1", rate: 91.5, fromMin: null, fromMax: null, reserve: 100000, reviews: 10, hasClaim: false },
     ]);
     const rec = buildRecommendation(db);
     expect(rec.decision.regime).not.toBeNull(); // движок видит историю

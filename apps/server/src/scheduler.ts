@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Config } from "./config.js";
 import { insertBcSnapshot, setCollectorStatus, upsertCandles, upsertSeason } from "./store/repo.js";
 import { backfillOkxCandles, fetchOkxCandles, OKX_SYMBOL } from "./collectors/okx.js";
+import { fetchGateCandles, GATE_SYMBOL } from "./collectors/gate.js";
 import { BC_PAGES, fetchBcPage, type BcPage } from "./collectors/bestchange.js";
 import { fetchSeason } from "./collectors/season.js";
 import { runAlertCycle } from "./alerts.js";
@@ -48,6 +49,15 @@ export function startJobs(db: DatabaseSync, cfg: Config, log: (msg: string) => v
   })();
 
   every("okx-1m", cfg.poll.okx1mMs, async () => upsertCandles(db, OKX_SYMBOL, "1m", await fetchOkxCandles("1m", 120)));
+  // Second price source (median in effectiveSnapshot). Separate status cards.
+  every("gate-1m", cfg.poll.okx1mMs, async () => upsertCandles(db, GATE_SYMBOL, "1m", await fetchGateCandles("1m", 120)));
+  every("gate-1h1d", cfg.poll.okx1h1dMs, async () => {
+    let n = upsertCandles(db, GATE_SYMBOL, "5m", await fetchGateCandles("5m", 300));
+    n += upsertCandles(db, GATE_SYMBOL, "1H", await fetchGateCandles("1H", 300));
+    n += upsertCandles(db, GATE_SYMBOL, "4H", await fetchGateCandles("4H", 300));
+    n += upsertCandles(db, GATE_SYMBOL, "1D", await fetchGateCandles("1D", 300));
+    return n;
+  }, 20_000);
   every("okx-1h1d", cfg.poll.okx1h1dMs, async () => {
     let n = upsertCandles(db, OKX_SYMBOL, "1H", await fetchOkxCandles("1H", 300));
     n += upsertCandles(db, OKX_SYMBOL, "1D", await fetchOkxCandles("1D", 300));

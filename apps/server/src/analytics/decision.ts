@@ -13,6 +13,8 @@ export interface DecisionInput {
   season7dAgo: number | null;
   /** Previous verdict — enables hysteresis (anti-flapping). */
   prevVerdict?: Verdict | null;
+  /** Best-route exit liquidity in ZEC-equivalent (reserve of the quote behind `current`). */
+  bestLiquidityZec?: number | null;
 }
 
 export interface Decision {
@@ -199,6 +201,18 @@ export function decide(input: DecisionInput): Decision {
     if (seasonNow >= 75) { u += 0.3; reasons.push(`Индекс альтсезона ${seasonNow}${trend} — рынок в фазе силы, ликвидность для выхода хорошая.`); }
     else if (seasonNow <= 25) { u -= 0.3; reasons.push(`Индекс альтсезона ${seasonNow}${trend} — фаза страха, спреды и курс на выходе плохие.`); }
     else reasons.push(`Индекс альтсезона ${seasonNow}${trend} — нейтральная фаза.`);
+  }
+
+  // 6) Ликвидность лучшего маршрута: курс есть, а выводить некому — сигнал тускнеет.
+  const liq = input.bestLiquidityZec ?? null;
+  if (liq !== null) {
+    if (liq < 2) {
+      u -= 1.0;
+      reasons.push(`Резерв лучшего маршрута ~${liq.toFixed(1)} ZEC — объём по этому курсу целиком не выйдет, сигнал ослаблен.`);
+    } else if (liq < 10) {
+      u -= 0.4;
+      reasons.push(`Резерв на маршруте выхода скромен (~${liq.toFixed(0)} ZEC) — планируй выход частями.`);
+    }
   }
 
   u = Math.min(4, Math.max(0, u));

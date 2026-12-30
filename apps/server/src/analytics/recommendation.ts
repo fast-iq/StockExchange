@@ -1,11 +1,12 @@
 import type { DatabaseSync } from "node:sqlite";
 import { OKX_SYMBOL } from "../collectors/okx.js";
+import { GATE_SYMBOL, medianClose } from "../collectors/gate.js";
 import { getCandles, getLatestBcPage, getLatestClose, getSeason, getSetting, setSetting } from "../store/repo.js";
 import { computeEffective, type EffectiveSnapshot } from "./effective.js";
 import { buildRateHistory, mergeBest, type RatePoint } from "./history.js";
 import { dailyCloses, decide, type Decision, type DecisionInput, type Verdict } from "./decision.js";
 import { recordDailyRate, recordVerdict } from "./journal.js";
-import type { BcPage } from "../collectors/bestchange.js";
+import type { BcPage, BcRate } from "../collectors/bestchange.js";
 
 export interface Recommendation {
   decision: Decision;
@@ -15,14 +16,41 @@ export interface Recommendation {
 
 const DAY = 86_400_000;
 
+const TF_MS: Record<"1m" | "5m" | "1H" | "4H" | "1D", number> = { "1m": 60_000, "5m": 300_000, "1H": 3_600_000, "4H": 14_400_000, "1D": 86_400_000 };
+
 export function effectiveSnapshot(db: DatabaseSync): EffectiveSnapshot {
-  const lastClose = getLatestClose(db, OKX_SYMBOL, "1m") ?? getLatestClose(db, OKX_SYMBOL, "1H") ?? getLatestClose(db, OKX_SYMBOL, "1D");
-  const bestOf = (page: BcPage): number | null => getLatestBcPage(db, page)[0]?.rate ?? null;
-  return computeEffective(Date.now(), lastClose?.close ?? null, {
-    direct: bestOf("zec-card"),
-    usdtCard: bestOf("usdt-trc20-card"),
-    usdtSbp: bestOf("usdt-trc20-sbp"),
+  const now = Date.now();
+  // ZEC-USD: медиана закрытий по свежим источникам (OKX + Gate) на самом
+  // мелком ТФ, где есть актуальные строки — страховка от глитча одного источника.
+  let zecUsdt: number | null = null;
+  for (const tf of ["1m", "5m", "1H", "4H", "1D"] as const) {
+    const closes = [OKX_SYMBOL, GATE_SYMBOL]
+      .map((s) => getLatestClose(db, s, tf))
+      .filter((c): c is NonNullable<typeof c> => c != null && c.ts >= now - TF_MS[tf] * 6);
+    if (closes.length > 0) {
+      zecUsdt = medianClose(closes.map((c) => c.close));
+      break;
+    }
+  }
+  const bestOf = (page: BcPage): BcRate | null => getLatestBcPage(db, page)[0] ?? null;
+  const direct = bestOf("zec-card");
+  const usdtCard = bestOf("usdt-trc20-card");
+  const usdtSbp = bestOf("usdt-trc20-sbp");
+  const snap = computeEffective(now, zecUsdt, {
+    direct: direct?.rate ?? null,
+    usdtCard: usdtCard?.rate ?? null,
+    usdtSbp: usdtSbp?.rate ?? null,
   });
+  // Резерв менялы, дающей лучший курс, в эквиваленте ZEC.
+  let liquidity: EffectiveSnapshot["liquidity"] = null;
+  if (snap.best && zecUsdt !== null && zecUsdt > 0) {
+    const row = snap.best.id === "direct" ? direct : snap.best.id === "usdt-card" ? usdtCard : usdtSbp;
+    if (row && row.reserve !== null && Number.isFinite(row.reserve)) {
+      const zec = snap.best.id === "direct" ? row.reserve : row.reserve / zecUsdt;
+      liquidity = { reserveZec: Math.round(zec * 10) / 10 };
+    }
+  }
+  return { ...snap, liquidity };
 }
 
 const PREV_KEY = "decisi…**dict";
@@ -78,6 +106,7 @@ export function buildRecommendation(db: DatabaseSync): Recommendation {
     seasonNow: season.at(-1)?.score ?? null,
     season7dAgo: season.at(-8)?.score ?? season[0]?.score ?? null,
     prevVerdict: prev ?? null,
+    bestLiquidityZec: effective.liquidity?.reserveZec ?? null,
   };
   const decision = decide(input);
   if (bootDays > 0) decision.reasons.push(`Первые ~${bootDays} дн. ряда — приближённые точки (свечи OKX × текущий USDT→₽): погрешность на дрейф курса рубля.`);
